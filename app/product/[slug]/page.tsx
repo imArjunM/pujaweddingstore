@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, Plus, Store, Info } from "lucide-react";
 import { featuredProducts, findCollection, sectionOf, store } from "@/lib/content";
-import { ArtTile } from "@/components/art";
+import { Visual } from "@/components/photo";
 import { AddToBagButton, RecordRecent, SaveButton } from "@/components/client";
 import { Breadcrumbs, CollectionCard, ProductCard, productItem } from "@/components/ui";
 
@@ -36,10 +36,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <div className="detail__art">
             <div className="frame">
               <div className="frame__inner">
-                <ArtTile slug={product.categorySlug} tone="sand" label={`Illustration for ${product.category}`} />
+                <Visual slug={product.slug} tone="sand" priority sizes="(max-width: 960px) 100vw, 50vw" />
               </div>
             </div>
-            <span className="tag detail__caption">Illustration · not product photography</span>
+            <span className="tag detail__caption">Representative image · see official listing for the item</span>
           </div>
           <div className="detail__copy">
             <span className="eyebrow">{product.category}</span>

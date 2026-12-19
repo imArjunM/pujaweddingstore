@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
 import { articles, featuredProducts, heritage, occasions, pujaCategories, services, store, weddingCategories } from "@/lib/content";
-import { ArtTile, HeroArt, MandapScene, Motif, TempleScene, motifFor } from "@/components/art";
+import { Motif, motifFor } from "@/components/art";
+import { Photo, Visual } from "@/components/photo";
+import { articleMedia } from "@/lib/media";
 import { LinkRow, ProductCard, SectionHead } from "@/components/ui";
 
 export function HomePage() {
@@ -28,7 +30,7 @@ export function HomePage() {
         <div className="hero__art">
           <div className="frame">
             <div className="frame__inner">
-              <HeroArt />
+              <Photo k="puja-thali" priority sizes="(max-width: 960px) 100vw, 56vw" position="58% 55%" />
             </div>
           </div>
           <span className="hero__stamp">SINCE 1945 · DELHI TO BRAMPTON</span>
@@ -71,8 +73,8 @@ export function HomePage() {
         />
         <div className="grid grid--2">
           {[
-            { href: "/puja", art: <TempleScene />, eyebrow: "The sacred", title: "For moments of devotion.", text: "Murtis, home mandirs, pooja samagri and ritual essentials.", cta: "Shop puja" },
-            { href: "/wedding", art: <MandapScene />, eyebrow: "The celebration", title: "For moments remembered.", text: "Wedding garlands, silver, accessories and celebration services.", cta: "Shop wedding" },
+            { href: "/puja", art: <Photo k="temple-prayer" sizes="(max-width: 700px) 100vw, 50vw" />, eyebrow: "The sacred", title: "For moments of devotion.", text: "Murtis, home mandirs, pooja samagri and ritual essentials.", cta: "Shop puja" },
+            { href: "/wedding", art: <Photo k="wedding-pheras" sizes="(max-width: 700px) 100vw, 50vw" />, eyebrow: "The celebration", title: "For moments remembered.", text: "Wedding garlands, silver, accessories and celebration services.", cta: "Shop wedding" },
           ].map((j) => (
             <Link href={j.href} className="journey" key={j.href}>
               <div className="journey__art">{j.art}</div>
@@ -168,7 +170,7 @@ export function HomePage() {
       <section className="container section">
         <div className="feature">
           <div className="feature__art">
-            <MandapScene />
+            <Photo k="mandap" sizes="(max-width: 960px) 100vw, 55vw" />
           </div>
           <div className="feature__copy">
             <span className="eyebrow">The wedding collection</span>
@@ -270,10 +272,10 @@ export function HomePage() {
           }
         />
         <div className="grid grid--3">
-          {articles.map((a, i) => (
+          {articles.map((a) => (
             <Link className="article-card" href={`/journal/${a.slug}`} key={a.slug}>
               <div className="article-card__art">
-                <ArtTile motif={(["thali", "garland", "diya"] as const)[i]} tone={i === 1 ? "maroon" : i === 2 ? "forest" : "sand"} />
+                <Visual k={articleMedia[a.slug]} sizes="(max-width: 700px) 100vw, 33vw" />
               </div>
               <div className="article-card__body">
                 <span className="article-card__meta">Guide · {a.readTime}</span>

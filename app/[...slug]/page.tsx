@@ -3,17 +3,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, MapPin, Phone, Mail, Info, Clock } from "lucide-react";
 import { articles, featuredProducts, heritage, productsIn, sectionMeta, services, store, type Collection, type Section } from "@/lib/content";
-import { ArtTile, HeroArt, MandapScene, Motif, TempleScene, motifFor } from "@/components/art";
+import { Motif } from "@/components/art";
+import { Photo, Visual } from "@/components/photo";
+import { articleMedia } from "@/lib/media";
 import { AddToBagButton, RecordRecent, SaveButton } from "@/components/client";
 import { ContactForm } from "@/components/contact-form";
 import { CollectionCard, PageHero, ProductCard, SectionHead } from "@/components/ui";
 import type { ListItem } from "@/lib/store";
 
 const sectionPages: Record<Section, { title: string; intro: string; eyebrow: string; art: React.ReactNode }> = {
-  puja: { title: "The sacred", eyebrow: "Shop puja", intro: "Puja essentials for the home, festivals and daily devotion — murtis, mandirs, samagri, utensils and more.", art: <TempleScene /> },
-  wedding: { title: "The celebration", eyebrow: "Shop wedding", intro: "Wedding collections for the rituals, gatherings and small details that bring families together.", art: <MandapScene /> },
-  occasions: { title: "Shop by occasion", eyebrow: "The festive calendar", intro: "Collections arranged around the observances and celebrations they help you prepare for.", art: <HeroArt /> },
-  services: { title: "Celebrations, brought to life.", eyebrow: "Wedding & event services", intro: "Event planning, decoration and ceremony services. Add the ones you need to an enquiry and the team will confirm availability and details.", art: <MandapScene /> },
+  puja: { title: "The sacred", eyebrow: "Shop puja", intro: "Puja essentials for the home, festivals and daily devotion — murtis, mandirs, samagri, utensils and more.", art: <Photo k="lighting-diya" priority sizes="(max-width: 960px) 100vw, 40vw" position="50% 72%" /> },
+  wedding: { title: "The celebration", eyebrow: "Shop wedding", intro: "Wedding collections for the rituals, gatherings and small details that bring families together.", art: <Photo k="wedding-pheras" priority sizes="(max-width: 960px) 100vw, 40vw" /> },
+  occasions: { title: "Shop by occasion", eyebrow: "The festive calendar", intro: "Collections arranged around the observances and celebrations they help you prepare for.", art: <Photo k="diwali-diyas" priority sizes="(max-width: 960px) 100vw, 40vw" /> },
+  services: { title: "Celebrations, brought to life.", eyebrow: "Wedding & event services", intro: "Event planning, decoration and ceremony services. Add the ones you need to an enquiry and the team will confirm availability and details.", art: <Photo k="mandap" priority sizes="(max-width: 960px) 100vw, 40vw" /> },
 };
 
 const otherPages: Record<string, { title: string; description: string }> = {
@@ -131,7 +133,7 @@ function SectionIndex({ section }: { section: Section }) {
               </Link>
             </div>
             <div style={{ aspectRatio: "4 / 3", border: "1px solid var(--line)" }}>
-              <ArtTile motif={section === "wedding" ? "mandap" : "diya"} tone="paper" />
+              <Photo k={section === "wedding" ? "marigold-garlands" : "diya-brass"} sizes="(max-width: 960px) 100vw, 50vw" />
             </div>
           </div>
         </section>
@@ -175,7 +177,7 @@ function CollectionDetail({ item, section }: { item: Collection; section: Sectio
   return (
     <main id="main">
       <RecordRecent item={listItem} />
-      <PageHero eyebrow={isService ? "Service" : sectionMeta[section].label} title={item.title} intro={item.description} trail={[{ label: sectionMeta[section].label, href: `/${section}` }, { label: item.title }]} art={<ArtTile slug={item.slug} tone={tone} label={`Illustration for ${item.title}`} />}>
+      <PageHero eyebrow={isService ? "Service" : sectionMeta[section].label} title={item.title} intro={item.description} trail={[{ label: sectionMeta[section].label, href: `/${section}` }, { label: item.title }]} art={<Visual slug={item.slug} tone={tone} label={`Illustration for ${item.title}`} priority sizes="(max-width: 960px) 100vw, 40vw" />}>
         <div className="actions" style={{ marginTop: 28 }}>
           {isService ? (
             <>
@@ -337,7 +339,7 @@ function ContactPage() {
             </Link>
           </div>
           <div style={{ aspectRatio: "4 / 3", border: "1px solid var(--line)" }}>
-            <ArtTile motif="envelope" tone="maroon" />
+            <Photo k="wedding-hands" sizes="(max-width: 960px) 100vw, 50vw" />
           </div>
         </div>
       </section>
@@ -349,7 +351,7 @@ function ContactPage() {
 function StoryPage() {
   return (
     <main id="main">
-      <PageHero eyebrow="Our heritage" title="A legacy passed through generations." intro="The story of Puja & Wedding Store begins in Delhi Cantonment and continues today in Brampton, Ontario." trail={[{ label: "Our heritage" }]} art={<HeroArt />} />
+      <PageHero eyebrow="Our heritage" title="A legacy passed through generations." intro="The story of Puja & Wedding Store begins in Delhi Cantonment and continues today in Brampton, Ontario." trail={[{ label: "Our heritage" }]} art={<Photo k="temple-prayer" priority sizes="(max-width: 960px) 100vw, 40vw" />} />
       <section className="container section">
         <div className="story-intro">
           <p className="story-quote">“Old roots, modern needs — traditions, thoughtfully celebrated.”</p>
@@ -408,13 +410,13 @@ function GalleryPage() {
   const tones = ["maroon", "sand", "forest", "paper", "sand", "maroon"] as const;
   return (
     <main id="main">
-      <PageHero eyebrow="Gallery" title="A sense of the celebration." intro="An illustrated look at the service areas listed by the store. Photographs of real events are shared by the team on request." trail={[{ label: "Gallery" }]} />
+      <PageHero eyebrow="Gallery" title="A sense of the celebration." intro="A look at the wedding and event services listed by the store. Photographs of real events are shared by the team on request." trail={[{ label: "Gallery" }]} />
       <section className="container section section--tight">
         <div className="gallery">
           {services.slice(0, 12).map((s, i) => (
             <Link href={`/services/${s.slug}`} className="gallery__item" key={s.slug}>
               <div className="gallery__art">
-                <ArtTile slug={s.slug} tone={tones[i % tones.length]} label={`Illustration for ${s.title}`} />
+                <Visual slug={s.slug} tone={tones[i % tones.length]} label={`Illustration for ${s.title}`} sizes="(max-width: 700px) 100vw, 60vw" />
               </div>
               <div className="gallery__cap">
                 <strong>{s.title}</strong>
@@ -425,7 +427,7 @@ function GalleryPage() {
         </div>
         <div className="note" style={{ marginTop: 32 }}>
           <Info size={16} aria-hidden="true" />
-          <span>These are illustrations, not photographs of client events.</span>
+          <span>Images are illustrative and not photographs of client events. Ask the team for photos of past work.</span>
         </div>
       </section>
     </main>
@@ -441,7 +443,7 @@ function JournalIndex() {
       <section className="container section section--tight">
         <Link href={`/journal/${lead.slug}`} className="feature" style={{ marginBottom: "var(--gap)" }}>
           <div className="feature__art">
-            <ArtTile motif="thali" tone="sand" />
+            <Photo k="puja-thali" sizes="(max-width: 960px) 100vw, 55vw" />
           </div>
           <div className="feature__copy">
             <span className="eyebrow">Guide · {lead.readTime}</span>
@@ -453,10 +455,10 @@ function JournalIndex() {
           </div>
         </Link>
         <div className="grid grid--2">
-          {rest.map((a, i) => (
+          {rest.map((a) => (
             <Link className="article-card" href={`/journal/${a.slug}`} key={a.slug}>
               <div className="article-card__art">
-                <ArtTile motif={i === 0 ? "garland" : "diya"} tone={i === 0 ? "maroon" : "forest"} />
+                <Visual k={articleMedia[a.slug]} sizes="(max-width: 700px) 100vw, 50vw" />
               </div>
               <div className="article-card__body">
                 <span className="article-card__meta">Guide · {a.readTime}</span>
@@ -478,10 +480,9 @@ function ArticlePage({ slug }: { slug: string }) {
   const a = articles.find((x) => x.slug === slug);
   if (!a) notFound();
   const others = articles.filter((x) => x.slug !== a.slug);
-  const motif = slug.includes("wedding") ? "garland" : slug.includes("festival") ? "diya" : "thali";
   return (
     <main id="main">
-      <PageHero eyebrow={`Guide · ${a.readTime}`} title={a.title} intro={a.dek} trail={[{ label: "Journal", href: "/journal" }, { label: a.title }]} art={<ArtTile motif={motif} tone="paper" />} />
+      <PageHero eyebrow={`Guide · ${a.readTime}`} title={a.title} intro={a.dek} trail={[{ label: "Journal", href: "/journal" }, { label: a.title }]} art={<Photo k={articleMedia[a.slug]} priority sizes="(max-width: 960px) 100vw, 40vw" />} />
       <section className="container section section--tight">
         <div className="article">
           <article className="article__body">
@@ -531,7 +532,7 @@ function ArticlePage({ slug }: { slug: string }) {
             {others.map((o) => (
               <Link className="article-card" href={`/journal/${o.slug}`} key={o.slug}>
                 <div className="article-card__art">
-                  <ArtTile motif={motifFor(o.slug.includes("wedding") ? "wedding-garlands" : o.slug.includes("festival") ? "diwali" : "pooja-samagri")} tone="paper" />
+                  <Photo k={articleMedia[o.slug]} sizes="(max-width: 700px) 100vw, 50vw" />
                 </div>
                 <div className="article-card__body">
                   <span className="article-card__meta">Guide · {o.readTime}</span>

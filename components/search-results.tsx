@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Search, SearchX } from "lucide-react";
 import { searchIndex, occasions, pujaCategories, weddingCategories, type SearchEntry } from "@/lib/content";
 import { runSearch, Highlight } from "@/lib/search";
-import { ArtTile } from "@/components/art";
+import { Visual } from "@/components/photo";
 import { Breadcrumbs } from "@/components/ui";
 import { useList } from "@/lib/store";
 
@@ -102,7 +102,7 @@ export default function SearchResults() {
                   <li key={r.href}>
                     <Link href={r.href} className="result">
                       <span className="result__art">
-                        <ArtTile slug={r.slug} tone={r.type === "Service" ? "maroon" : r.type === "Occasion" ? "forest" : "sand"} />
+                        <Visual slug={r.href.startsWith("/product/") ? r.href.slice(9) : r.href.startsWith("/journal/") ? r.href.slice(9) : r.slug} sizes="200px" tone={r.type === "Service" ? "maroon" : r.type === "Occasion" ? "forest" : "sand"} />
                       </span>
                       <span>
                         <span className="result__type">{r.type === "Product" ? "Item" : r.type}</span>

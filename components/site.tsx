@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, UserRound, ShoppingBag, Menu, X, ArrowUpRight, ChevronDown, Heart, ArrowRight } from "lucide-react";
 import { pujaCategories, weddingCategories, services, occasions, store, searchIndex, storeAccount } from "@/lib/content";
-import { ArtTile, MandapScene, TempleScene } from "@/components/art";
+import { Photo } from "@/components/photo";
 import { BagCount, SavedCount } from "@/components/client";
 import { runSearch, Highlight } from "@/lib/search";
 
@@ -37,12 +37,12 @@ const megaContent = {
   puja: {
     first: { title: "The sacred", links: pujaCategories.slice(0, 6).map((c) => ({ label: c.title, href: `/puja/${c.slug}` })) },
     second: { title: "More to explore", links: pujaCategories.slice(6).map((c) => ({ label: c.title, href: `/puja/${c.slug}` })) },
-    feature: { text: "A place for daily devotion.", href: "/puja", cta: "All puja collections", art: <TempleScene /> },
+    feature: { text: "A place for daily devotion.", href: "/puja", cta: "All puja collections", art: <Photo k="temple-prayer" sizes="400px" /> },
   },
   wedding: {
     first: { title: "The celebration", links: weddingCategories.map((c) => ({ label: c.title, href: `/wedding/${c.slug}` })) },
     second: { title: "Wedding services", links: services.slice(0, 7).map((c) => ({ label: c.title, href: `/services/${c.slug}` })) },
-    feature: { text: "For moments meant to be remembered.", href: "/wedding", cta: "All wedding collections", art: <MandapScene /> },
+    feature: { text: "For moments meant to be remembered.", href: "/wedding", cta: "All wedding collections", art: <Photo k="mandap" sizes="400px" /> },
   },
 };
 
@@ -314,7 +314,7 @@ export function SiteHeader() {
                 </Link>
               </div>
               <div style={{ height: 160 }}>
-                <ArtTile motif="toran" tone="sand" />
+                <Photo k="marigold-garlands" sizes="400px" />
               </div>
               <p className="fine">
                 {store.address}

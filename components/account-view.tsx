@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Heart, History, LayoutGrid, Package, MapPin, UserRound, KeyRound, ShoppingBag, LifeBuoy, Info } from "lucide-react";
-import { ArtTile, HeroArt } from "@/components/art";
+import { Photo, Visual } from "@/components/photo";
 import { AddToBagButton } from "@/components/client";
 import { lists, useList, type ListItem } from "@/lib/store";
 import { store, storeAccount } from "@/lib/content";
@@ -22,7 +22,7 @@ function MiniCard({ item, actions }: { item: ListItem; actions: ReactNode }) {
   return (
     <div className="mini-card">
       <Link href={item.href} className="mini-card__art" tabIndex={-1} aria-hidden="true">
-        <ArtTile slug={item.art} tone="paper" />
+        <Visual slug={item.art} tone="paper" sizes="240px" />
       </Link>
       <div className="mini-card__body">
         <span className="cart-item__cat">{item.category}</span>
@@ -121,7 +121,7 @@ export default function AccountView() {
                 </a>
               </div>
               <div className="signin__art">
-                <HeroArt />
+                <Photo k="puja-thali" sizes="(max-width: 960px) 100vw, 40vw" />
               </div>
             </div>
 

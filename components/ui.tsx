@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
-import { ArtTile, Motif, motifFor, type Tone } from "@/components/art";
+import { Motif, motifFor, type Tone } from "@/components/art";
+import { Visual } from "@/components/photo";
 import { SaveButton, AddToBagButton } from "@/components/client";
 import type { Collection, Product } from "@/lib/content";
 import type { ListItem } from "@/lib/store";
@@ -55,7 +56,7 @@ export function CollectionCard({ item, href, index, tone = "sand", heading = "h2
   return (
     <Link href={href} className="collection-card">
       <div className="collection-card__art">
-        <ArtTile slug={item.slug} tone={tone} />
+        <Visual slug={item.slug} tone={tone} sizes="(max-width: 700px) 50vw, 33vw" />
       </div>
       <div className="collection-card__body">
         {index !== undefined && <span className="collection-card__index">No. {String(index + 1).padStart(2, "0")}</span>}
@@ -70,7 +71,7 @@ export function CollectionCard({ item, href, index, tone = "sand", heading = "h2
 }
 
 export function productItem(p: Product): ListItem {
-  return { slug: p.slug, title: p.title, category: p.category, href: `/product/${p.slug}`, kind: "product", art: p.categorySlug };
+  return { slug: p.slug, title: p.title, category: p.category, href: `/product/${p.slug}`, kind: "product", art: p.slug };
 }
 
 export function ProductCard({ product }: { product: Product }) {
@@ -79,8 +80,9 @@ export function ProductCard({ product }: { product: Product }) {
     <article className="product-card">
       <div className="product-card__media">
         <Link href={`/product/${product.slug}`} aria-label={product.title} tabIndex={-1}>
-          <ArtTile slug={product.categorySlug} tone="paper" />
+          <Visual slug={product.slug} tone="paper" sizes="(max-width: 700px) 100vw, 33vw" />
         </Link>
+        <span className="photo-note">Representative image</span>
         <span className="tag">{product.category}</span>
         <span className="product-card__save">
           <SaveButton item={item} />

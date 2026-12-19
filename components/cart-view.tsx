@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Info, Minus, Plus, ShoppingBag, Mail, Lock } from "lucide-react";
-import { ArtTile } from "@/components/art";
+import { Visual } from "@/components/photo";
 import { toast } from "@/components/client";
 import { lists, useList, type ListItem } from "@/lib/store";
 import { featuredProducts, services, store, storeAccount } from "@/lib/content";
@@ -19,7 +19,7 @@ function Item({ item }: { item: ListItem }) {
   return (
     <li className="cart-item">
       <Link href={item.href} className="cart-item__art" aria-hidden="true" tabIndex={-1}>
-        <ArtTile slug={item.art} tone="paper" />
+        <Visual slug={item.art} tone="paper" sizes="240px" />
       </Link>
       <div>
         <span className="cart-item__cat">{item.category}</span>
