@@ -213,6 +213,10 @@ export interface Order {
   statusHistory?: { status: string; at: string; note?: string | null }[];
   notes?: string | null;
   cancelReason?: string | null;
+  cancelledAt?: string | null;
+  paidAt?: string | null;
+  updatedAt?: string;
+  customer?: { firstName: string; lastName: string; email: string; phone: string | null };
   createdAt: string;
 }
 
@@ -258,5 +262,8 @@ export interface Enquiry {
   payments?: { amount: number; mode: string; receivedAt: string }[];
   billing?: { quoted: number | null; paid: number; balance: number | null };
   history?: { status: string; at: string }[];
+  contact?: { name: string; email: string; phone: string };
+  source?: string;
   createdAt: string;
+  updatedAt?: string;
 }

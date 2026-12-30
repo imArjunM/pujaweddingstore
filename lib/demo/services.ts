@@ -23,7 +23,9 @@ import type {
 import { products, RULES, services } from "./data";
 import { queryProducts } from "./query";
 
-import { DEMO_CODE, DEMO_LOGIN } from "./flag";
+import { DEMO_CODE } from "./flag";
+import customer from "./customer.json";
+import { demoShift, shiftDates } from "./time";
 
 // ── Storage ──
 type User = Customer & { password: string };
@@ -31,7 +33,7 @@ type StoredOrder = Order & { customerId: string };
 type StoredPayment = Payment & { orderNumber: string; amount: number };
 type StoredEnquiry = Enquiry & { email: string };
 interface DB {
-  version: 1;
+  version: 2;
   users: User[];
   session: string | null;
   carts: Record<string, CartItemInput[]>;
@@ -42,79 +44,28 @@ interface DB {
   seq: { order: number; enquiry: number; id: number };
 }
 
-const KEY = "pws-demo-db.v1";
+/** Shared with the admin dashboard prototype (same site, same browser storage). */
+export const KEY = "pws-demo-db.v2";
 const now = () => new Date().toISOString();
-const daysAgo = (d: number, h = 10) => {
-  const t = new Date();
-  t.setDate(t.getDate() - d);
-  t.setHours(h, 15, 0, 0);
-  return t.toISOString();
-};
-const daysAhead = (d: number) => daysAgo(-d);
 const round = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * Starting data: the demo customer's account exactly as the recorded API returned it
+ * (customer.json, written by prototype/build-fixtures.mjs), dated relative to today.
+ */
 function seed(): DB {
-  const id = "cus-demo";
-  const address: Address = { _id: "adr-demo-1", label: "Home", fullName: "Priya Sharma", phone: "+1 647 555 0142", line1: "24 Castlemore Ave", line2: null, city: "Brampton", state: "ON", postalCode: "L6P 1Z7", country: "CA", isDefault: true };
-  const line = (slug: string, qty: number, v = 0) => {
-    const p = products.find((x) => x.slug === slug)!;
-    const variant = p.variants[v];
-    return { productId: p.id, variantId: variant.id, name: p.name, slug: p.slug, variantName: p.variants.length > 1 ? variant.name : null, image: p.images[0] ?? null, unitPrice: variant.price, quantity: qty, lineTotal: round(variant.price * qty) };
-  };
-  const order = (n: number, items: ReturnType<typeof line>[], status: string, placed: number, extra: Partial<StoredOrder> = {}): StoredOrder => {
-    const subtotal = round(items.reduce((s, i) => s + i.lineTotal, 0));
-    const shipping = subtotal >= RULES.freeShippingThreshold ? 0 : RULES.shippingFlat;
-    const tax = round((subtotal + shipping) * RULES.taxRate);
-    const total = round(subtotal + shipping + tax);
-    return {
-      id: `ord-${n}`, customerId: id, orderNumber: `PW-${100000 + n}`, status, paymentStatus: "paid", paymentMethod: "card", items, itemCount: items.reduce((s, i) => s + i.quantity, 0),
-      subtotal, shipping, tax, discount: 0, total, amountPaid: total, balanceDue: 0, currency: "cad", canPay: false, canCancel: false, paymentExpiresAt: null,
-      shippingAddress: address, createdAt: daysAgo(placed), statusHistory: [{ status: "confirmed", at: daysAgo(placed) }], ...extra,
-    };
-  };
-  const orders = [
-    order(12, [line("diwali-puja-kit", 1), line("brass-diya-set", 2), line("marigold-garland", 4)], "delivered", 58, {
-      fulfillment: { carrier: "Canada Post", trackingNumber: "7023 4410 2291 8835", shippedAt: daysAgo(56), deliveredAt: daysAgo(54) },
-      statusHistory: [{ status: "confirmed", at: daysAgo(58) }, { status: "shipped", at: daysAgo(56), note: "Canada Post" }, { status: "delivered", at: daysAgo(54) }],
-    }),
-    order(27, [line("ganesh-murti-brass", 1, 1), line("pooja-thali-set-brass", 1)], "shipped", 4, {
-      fulfillment: { carrier: "Canada Post", trackingNumber: "7023 4410 2291 9402", shippedAt: daysAgo(2), deliveredAt: null },
-      statusHistory: [{ status: "confirmed", at: daysAgo(4) }, { status: "packed", at: daysAgo(3) }, { status: "shipped", at: daysAgo(2), note: "Canada Post" }],
-    }),
-  ];
-  const enquiries: StoredEnquiry[] = [
-    {
-      id: "enq-7", enquiryNumber: "EV-2026-0007", email: DEMO_LOGIN.email, status: "quote_sent", eventType: "wedding", eventDate: daysAhead(120), guests: 280,
-      venue: { name: "Chandni Banquet Hall", city: "Brampton", state: "ON" }, budget: "$8,000–10,000", message: "Red and gold mandap with marigold strings, and a floral entrance for the baraat.",
-      services: [{ title: "Mandap Decoration" }, { title: "Floral Decoration" }, { title: "Stage Decoration" }],
-      updates: [
-        { body: "Thank you, Priya! We loved the photos you shared. Could you confirm whether the ceremony is indoors?", at: daysAgo(9), name: "Raman" },
-        { body: "Quotation sent — it includes the carved mandap, four pillars of marigold and rose, entrance arch and stage backdrop. We can walk you through it in store.", at: daysAgo(6), name: "Raman" },
-      ],
-      quote: { amount: 8650, details: "Carved wooden mandap with drapes — $3,900\nFresh marigold & rose pillars (4) — $1,600\nEntrance arch and baraat walkway — $1,450\nStage backdrop for reception — $1,700\nSet-up and removal included.", sentAt: daysAgo(6) },
-      billing: { quoted: 8650, paid: 0, balance: 8650 }, payments: [],
-      history: [{ status: "new", at: daysAgo(11) }, { status: "contacted", at: daysAgo(9) }, { status: "quote_sent", at: daysAgo(6) }], createdAt: daysAgo(11),
-    },
-    {
-      id: "enq-3", enquiryNumber: "EV-2026-0003", email: DEMO_LOGIN.email, status: "booked", eventType: "puja", eventDate: daysAhead(18), guests: 60,
-      venue: { name: "Home", city: "Brampton", state: "ON" }, budget: null, message: "Griha pravesh puja with havan for about 60 guests.",
-      services: [{ title: "Religious Events" }, { title: "Home Decoration" }],
-      updates: [{ body: "Booked for the morning muhurat. Panditji will arrive at 8:30 am; we'll bring the havan kund and samagri.", at: daysAgo(20), name: "Raman" }],
-      quote: { amount: 1250, details: "Griha pravesh puja and havan, samagri, entrance toran and marigold decoration.", sentAt: daysAgo(24) },
-      billing: { quoted: 1250, paid: 400, balance: 850 }, payments: [{ amount: 400, mode: "upi", receivedAt: daysAgo(21) }],
-      history: [{ status: "new", at: daysAgo(27) }, { status: "quote_sent", at: daysAgo(24) }, { status: "booked", at: daysAgo(21) }], createdAt: daysAgo(27),
-    },
-  ];
+  const c = shiftDates(customer, demoShift(customer.capturedAt));
+  const user = c.me.user as Customer;
   return {
-    version: 1,
-    users: [{ id, email: DEMO_LOGIN.email, password: DEMO_LOGIN.password, firstName: "Priya", lastName: "Sharma", phone: "+1 647 555 0142", emailVerified: true, accountType: "retail" }],
+    version: 2,
+    users: [{ ...user, password: c.password }],
     session: null,
     carts: {},
-    addresses: { [id]: [address] },
-    orders,
+    addresses: { [user.id]: c.addresses.addresses as unknown as Address[] },
+    orders: (c.orders as unknown as Order[]).map((o) => ({ ...o, customerId: user.id })),
     payments: [],
-    enquiries,
-    seq: { order: 41, enquiry: 12, id: 100 },
+    enquiries: (c.enquiries as unknown as Enquiry[]).map((e) => ({ ...e, email: user.email })),
+    seq: { order: c.counters.order, enquiry: c.counters.enquiry, id: 1000 },
   };
 }
 
@@ -390,6 +341,7 @@ function expire(db: DB) {
   for (const o of db.orders) {
     if (o.status === "pending_payment" && o.paymentExpiresAt && new Date(o.paymentExpiresAt) < new Date()) {
       o.status = "cancelled";
+      o.updatedAt = now();
       o.paymentStatus = "expired";
       o.canPay = false;
       o.canCancel = false;
@@ -426,7 +378,8 @@ export const orderApi = {
         itemCount: cart.itemCount, subtotal: cart.totals.subtotal, shipping: cart.totals.shipping, tax: cart.totals.tax, discount: 0, total: cart.totals.total,
         amountPaid: 0, balanceDue: cart.totals.total, currency: "cad", canPay: card, canCancel: true,
         paymentExpiresAt: card ? new Date(Date.now() + RULES.paymentTimeoutMinutes * 60_000).toISOString() : null,
-        shippingAddress: { ...address }, notes: body.notes ?? null, createdAt: now(),
+        shippingAddress: { ...address }, notes: body.notes ?? null, createdAt: now(), updatedAt: now(),
+        customer: { firstName: user.firstName, lastName: user.lastName, email: user.email, phone: user.phone },
         statusHistory: [{ status: card ? "pending_payment" : "confirmed", at: now(), note: card ? "Waiting for card payment" : "Pay on delivery" }],
       };
       db.orders.push(order);
@@ -448,7 +401,7 @@ export const orderApi = {
       const o = orderOf(db, orderNumber);
       if (!o.canCancel) fail(409, "This order can no longer be cancelled.");
       const refunded = o.amountPaid > 0;
-      Object.assign(o, { status: "cancelled", canCancel: false, canPay: false, paymentStatus: refunded ? "refunded" : o.paymentStatus, cancelReason: reason ?? "Cancelled by customer" });
+      Object.assign(o, { status: "cancelled", canCancel: false, canPay: false, paymentStatus: refunded ? "refunded" : o.paymentStatus, cancelReason: reason ?? "Cancelled by customer", cancelledAt: now(), updatedAt: now() });
       o.statusHistory = [...(o.statusHistory ?? []), { status: "cancelled", at: now(), note: refunded ? "Refund issued to your card" : null }];
       return strip(o);
     }),
@@ -485,7 +438,7 @@ export const paymentApi = {
       else {
         pay.status = "succeeded";
         const o = db.orders.find((x) => x.orderNumber === pay.orderNumber)!;
-        Object.assign(o, { status: "confirmed", paymentStatus: "paid", amountPaid: o.total, balanceDue: 0, canPay: false, paymentExpiresAt: null });
+        Object.assign(o, { status: "confirmed", paymentStatus: "paid", amountPaid: o.total, balanceDue: 0, canPay: false, paymentExpiresAt: null, paidAt: now(), updatedAt: now() });
         o.statusHistory = [...(o.statusHistory ?? []), { status: "confirmed", at: now(), note: `Paid by card ending ${card.number.slice(-4)}` }];
       }
       return { id: pay.id, status: pay.status, failureReason: pay.failureReason ?? null } as Payment;
@@ -533,11 +486,12 @@ export const enquiryApi = {
       });
       const n = ++db.seq.enquiry;
       const enquiry: StoredEnquiry = {
-        id: nextId(db, "enq"), enquiryNumber: `EV-2026-${String(n).padStart(4, "0")}`, email: body.email.trim().toLowerCase(), status: "new", eventType: body.eventType,
+        id: nextId(db, "enq"), enquiryNumber: `EV-${new Date().getFullYear()}-${String(n).padStart(4, "0")}`, email: body.email.trim().toLowerCase(), status: "new", eventType: body.eventType,
         eventDate: body.eventDate ? new Date(`${body.eventDate}T12:00:00`).toISOString() : null, guests: body.guests ?? null,
         venue: { name: body.venueName ?? null, city: body.city ?? null, state: body.state ?? null }, budget: body.budget ?? null, message: body.message ?? null,
         services: titles.map((title) => ({ title })), updates: [], quote: null, billing: { quoted: null, paid: 0, balance: null }, payments: [],
-        history: [{ status: "new", at: now() }], createdAt: now(),
+        history: [{ status: "new", at: now() }], createdAt: now(), updatedAt: now(),
+        contact: { name: body.name.trim(), email: body.email.trim().toLowerCase(), phone: body.phone.trim() }, source: "website",
       };
       db.enquiries.push(enquiry);
       return { enquiry: stripEnquiry(enquiry) };
@@ -549,6 +503,7 @@ export const enquiryApi = {
       const e = myEnquiries(db).find((x) => x.enquiryNumber === number) ?? fail(404, "Enquiry not found.");
       if (!["new", "contacted", "quote_sent"].includes(e.status)) fail(409, "This enquiry can no longer be cancelled.");
       e.status = "cancelled";
+      e.updatedAt = now();
       e.history = [...(e.history ?? []), { status: "cancelled", at: now() }];
       return stripEnquiry(e);
     }),

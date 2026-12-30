@@ -1,0 +1,1 @@
+var e={name:`Maya Srinivasan`,email:`maya@pujawed.demo`};export{e as t};

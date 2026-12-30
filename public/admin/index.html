@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Puja & Wedding Admin</title>
+    <meta name="description" content="Puja & Wedding Store store management: orders, inventory, service enquiries, journal and customers." />
+    <!-- Private admin tool: never index. -->
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="theme-color" content="#344538" />
+    <meta name="application-name" content="Puja & Wedding Admin" />
+    <link rel="icon" href="/admin/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="/admin/brand/favicon-32.png" data-brand />
+    <link rel="apple-touch-icon" href="/admin/brand/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      id="brand-fonts"
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Manrope:wght@400;500;600;700&display=swap"
+    />
+    <script>
+      // Paint with the last-seen Settings → Appearance before the app loads (no colour flash).
+      try {
+        var saved = JSON.parse(localStorage.getItem("pujawed.appearance.vars") || "null");
+        if (saved && saved.vars) {
+          for (var k in saved.vars) if (/^--brand-[a-z-]+$/.test(k)) document.documentElement.style.setProperty(k, String(saved.vars[k]));
+        }
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/admin/assets/index-CQ3Mflaw.js"></script>
+    <link rel="modulepreload" crossorigin href="/admin/assets/rolldown-runtime-hePW80VL.js">
+    <link rel="modulepreload" crossorigin href="/admin/assets/circle-question-mark-DhM9Rwrx.js">
+    <link rel="modulepreload" crossorigin href="/admin/assets/jsx-runtime-NZYk81nU.js">
+    <link rel="modulepreload" crossorigin href="/admin/assets/axios-BQnocjlv.js">
+    <link rel="modulepreload" crossorigin href="/admin/assets/common-LuN4k_6a.js">
+    <link rel="modulepreload" crossorigin href="/admin/assets/queryOptions-Dfvzj6n2.js">
+    <link rel="modulepreload" crossorigin href="/admin/assets/auth.keys-CIn9PhUI.js">
+    <link rel="stylesheet" crossorigin href="/admin/assets/index-TGxZmKgi.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

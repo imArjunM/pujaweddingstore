@@ -804,3 +804,5 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .demo-banner code { font: 600 12px/1 var(--font-body); background: rgba(255, 255, 255, 0.45); padding: 2px 5px; }
 .demo-banner button { font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
 @media (max-width: 700px) { .demo-banner__login { display: none; } .demo-banner__inner { flex-wrap: nowrap; font-size: 12px; } }
+.demo-banner__actions { display: inline-flex; gap: 16px; }
+.demo-banner a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

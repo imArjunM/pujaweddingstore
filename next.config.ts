@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
   // A self-contained server bundle for the Docker image (node server.js). Vercel packages the app itself.
   output: process.env.VERCEL ? undefined : "standalone",
   turbopack: { resolveAlias: demo ? demoAliases : {} },
+  // Prototype: the admin dashboard is a static single-page app in public/admin (built by
+  // scripts/make-prototype.sh); every /admin address that is not a file opens it.
+  async rewrites() {
+    return demo
+      ? // afterFiles: real files (the dashboard's scripts) are served first, and the rewrite still wins over the catch-all page route.
+        { beforeFiles: [], afterFiles: [{ source: "/admin", destination: "/admin/index.html" }, { source: "/admin/:path*", destination: "/admin/index.html" }], fallback: [] }
+      : { beforeFiles: [], afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       {

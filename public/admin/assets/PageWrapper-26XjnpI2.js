@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-NZYk81nU.js";var t=e();function n({children:e,padding:n=!0}){return(0,t.jsx)(`div`,{className:`${n?`px-4 py-6 md:px-6 md:py-6`:``}`,children:e})}export{n as t};
