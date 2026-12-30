@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Search, SearchX } from "lucide-react";
-import { searchIndex, occasions, pujaCategories, weddingCategories, type SearchEntry } from "@/lib/content";
-import { runSearch, Highlight } from "@/lib/search";
+import { searchIndex, type SearchEntry } from "@/lib/content";
+import { runSearch, Highlight, useProductSearch } from "@/lib/search";
+import { useNav } from "@/lib/nav";
 import { Visual } from "@/components/photo";
+import { RemoteImage } from "@/components/remote-image";
 import { Breadcrumbs } from "@/components/ui";
 import { useList } from "@/lib/store";
 
@@ -23,8 +25,15 @@ export default function SearchResults() {
   const recent = useList("recent");
   useEffect(() => setValue(q), [q]);
 
-  const index = useMemo(() => searchIndex(), []);
-  const all = useMemo(() => (q.trim() ? runSearch(index, q) : typeParam ? index.filter((e) => e.type === typeParam) : []), [index, q, typeParam]);
+  const nav = useNav();
+  const { puja: pujaCategories, wedding: weddingCategories, occasions } = nav;
+  const index = useMemo(() => searchIndex(nav), [nav]);
+  // Products come live from the API; everything else is searched here.
+  const live = useProductSearch(q, 24);
+  const all = useMemo(
+    () => (q.trim() ? [...live.entries, ...runSearch(index, q)] : typeParam ? index.filter((e) => e.type === typeParam) : []),
+    [index, q, typeParam, live.entries],
+  );
   const counts = useMemo(() => Object.fromEntries(TYPES.map((t) => [t, all.filter((r) => r.type === t).length])) as Record<SearchEntry["type"], number>, [all]);
   const results = typeParam && q.trim() ? all.filter((r) => r.type === typeParam) : all;
 
@@ -96,13 +105,22 @@ export default function SearchResults() {
               </div>
             )}
 
+            {q.trim() && live.total > live.products.length && (!typeParam || typeParam === "Product") && (
+              <p className="small" style={{ marginBottom: 16 }}>
+                Showing {live.products.length} of {live.total} items. <Link className="inline-link" href={`/shop?q=${encodeURIComponent(q)}`}>See every matching item in the shop</Link>
+              </p>
+            )}
             {hasQuery && results.length > 0 && (
               <ol className="results" style={{ listStyle: "none", margin: 0, padding: 0 }}>
                 {results.map((r) => (
                   <li key={r.href}>
                     <Link href={r.href} className="result">
                       <span className="result__art">
-                        <Visual slug={r.href.startsWith("/product/") ? r.href.slice(9) : r.href.startsWith("/journal/") ? r.href.slice(9) : r.slug} sizes="200px" tone={r.type === "Service" ? "maroon" : r.type === "Occasion" ? "forest" : "sand"} />
+                        {r.image ? (
+                          <RemoteImage src={r.image} alt="" sizes="200px" />
+                        ) : (
+                          <Visual slug={r.href.startsWith("/journal/") ? r.href.slice(9) : r.slug} sizes="200px" tone={r.type === "Service" ? "maroon" : r.type === "Occasion" ? "forest" : "sand"} />
+                        )}
                       </span>
                       <span>
                         <span className="result__type">{r.type === "Product" ? "Item" : r.type}</span>
@@ -118,7 +136,7 @@ export default function SearchResults() {
               </ol>
             )}
 
-            {hasQuery && results.length === 0 && (
+            {hasQuery && results.length === 0 && !live.isFetching && (
               <div className="empty">
                 <SearchX className="empty__icon" strokeWidth={1} aria-hidden="true" />
                 <h2>No matches for “{q}”.</h2>

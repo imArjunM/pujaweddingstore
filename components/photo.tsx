@@ -24,8 +24,9 @@ export function Photo({ k, sizes = "(max-width: 700px) 100vw, 50vw", priority, a
 }
 
 /** Photo when the slug has one, otherwise the line illustration. */
-export function Visual({ slug, k, tone = "sand", sizes, label, priority }: { slug?: string; k?: MediaKey; tone?: Tone; sizes?: string; label?: string; priority?: boolean }) {
-  const key = k ?? mediaFor(slug);
+/** A house photo for the slug when there is one, otherwise a line illustration. `artOnly` always draws the illustration. */
+export function Visual({ slug, k, tone = "sand", sizes, label, priority, artOnly }: { slug?: string; k?: MediaKey; tone?: Tone; sizes?: string; label?: string; priority?: boolean; artOnly?: boolean }) {
+  const key = artOnly ? undefined : (k ?? mediaFor(slug));
   if (key) return <Photo k={key} sizes={sizes} priority={priority} />;
   return <ArtTile slug={slug} tone={tone} label={label} />;
 }

@@ -1,14 +1,5 @@
 export type Section = "puja" | "wedding" | "occasions" | "services";
-export type Collection = { title: string; slug: string; description: string; keywords?: string };
-export type Product = {
-  title: string;
-  slug: string;
-  category: string;
-  categorySlug: string;
-  href: string;
-  note: string;
-  keywords?: string;
-};
+export type Collection = { title: string; slug: string; description: string; keywords?: string; image?: string | null; id?: string; count?: number; priceNote?: string | null; body?: string | null };
 export type Article = {
   title: string;
   slug: string;
@@ -29,15 +20,6 @@ export const store = {
   mapUrl: "https://www.google.com/maps/search/?api=1&query=8907+The+Gore+Rd+%2314+Brampton+ON+L6P+2L1",
 };
 
-/** Standard WooCommerce endpoints on the official store (source of truth for accounts and orders). */
-export const storeAccount = {
-  home: `${store.site}/my-account/`,
-  orders: `${store.site}/my-account/orders/`,
-  addresses: `${store.site}/my-account/edit-address/`,
-  details: `${store.site}/my-account/edit-account/`,
-  lostPassword: `${store.site}/my-account/lost-password/`,
-  cart: `${store.site}/cart/`,
-};
 
 export const pujaCategories: Collection[] = [
   { title: "Murtis & Idols", slug: "murti", description: "Sacred forms for the home altar and meaningful occasions.", keywords: "idol god goddess ganesh lakshmi krishna shiva statue" },
@@ -71,7 +53,7 @@ export const occasions: Collection[] = [
   { title: "Ganesh Chaturthi", slug: "ganesh-chaturthi", description: "Welcome Ganesh ji with thoughtful ritual essentials.", keywords: "ganpati ganesha modak" },
   { title: "Janmashtami", slug: "janmashtami", description: "Celebrate Krishna with murtis, swings and festive accessories.", keywords: "krishna laddu gopal jhula swing" },
   { title: "Karwa Chauth", slug: "karwa-chauth", description: "Ceremonial essentials for a cherished observance.", keywords: "karva chauth sieve channi thali" },
-  { title: "Raksha Bandhan", slug: "raksha-bandhan", description: "Explore the official store's Raksha Bandhan collection.", keywords: "rakhi rakshabandhan" },
+  { title: "Raksha Bandhan", slug: "raksha-bandhan", description: "Rakhis, thalis and gifts for brothers and sisters.", keywords: "rakhi rakshabandhan" },
 ];
 
 export const services: Collection[] = [
@@ -82,19 +64,14 @@ export const services: Collection[] = [
   { title: "Car Decoration", slug: "car-decoration", description: "A celebratory arrival, finished with traditional adornment.", keywords: "doli car flowers" },
   { title: "Home Decoration", slug: "home-decoration", description: "Prepare the home for pujas, ceremonies and family gatherings.", keywords: "home decor lights toran" },
   { title: "Religious Events", slug: "religious-events", description: "Event support for religious observances and ceremonies.", keywords: "path havan jagran kirtan" },
-  { title: "Transportation", slug: "transportation", description: "Transportation service information from the official store.", keywords: "baraat horse car limo" },
-  { title: "Wedding Makeup", slug: "wedding-make-ups", description: "Wedding makeup service information from the official store.", keywords: "bridal makeup artist mehndi" },
+  { title: "Transportation", slug: "transportation", description: "Baraat horses, cars and guest transport for the day.", keywords: "baraat horse car limo" },
+  { title: "Wedding Makeup", slug: "wedding-make-ups", description: "Bridal and family makeup for every ceremony.", keywords: "bridal makeup artist mehndi" },
   { title: "Wedding Events", slug: "wedding-events", description: "Support for wedding celebrations and related events.", keywords: "sangeet mehndi haldi reception" },
   { title: "Invitation Cards", slug: "invitation-cards", description: "Invitations for weddings and meaningful occasions.", keywords: "invite cards printing" },
   { title: "Puberty Ceremony", slug: "puberty-ceremony", description: "Service information for a traditional family milestone.", keywords: "half saree ceremony" },
-  { title: "Photo Booth", slug: "photo-booth", description: "A photo booth offering listed by the official store.", keywords: "photos photography booth" },
+  { title: "Photo Booth", slug: "photo-booth", description: "A photo booth with props and instant prints for guests.", keywords: "photos photography booth" },
 ];
 
-export const featuredProducts: Product[] = [
-  { title: "Marble Dust Lord Kuber", slug: "marble-dust-lord-kuber", category: "Murtis & Idols", categorySlug: "murti", href: `${store.site}/product/marble-dust-lord-kuber/`, note: "Listed as sold in store only", keywords: "kuber murti idol marble" },
-  { title: "Brass Finish Ganesh Lakshmi", slug: "brass-finish-ganesh-lakshmi-for-temple-home-office-festival-diwali-9", category: "Brass Statues", categorySlug: "brass-statues", href: `${store.site}/product/brass-finish-ganesh-lakshmi-for-temple-home-office-festival-diwali-9/`, note: "For temple, home, office and Diwali", keywords: "ganesh lakshmi brass diwali idol" },
-  { title: "925 Silver Arti / Diya", slug: "925-silver-arti-diya", category: "Pooja Utensils", categorySlug: "pooja-utensils", href: `${store.site}/product/925-silver-arti-diya/`, note: "Sterling silver arti and diya", keywords: "silver diya arti aarti lamp 925" },
-];
 
 export const heritage = [
   { year: "1945", title: "Nirmal Book Depot", place: "Delhi Cantonment", text: "Late Shri Gurdev Singh opened Nirmal Book Depot in Sadar Bazar, Delhi Cantonment, with puja and wedding goods among its offerings." },
@@ -178,21 +155,36 @@ export function allCollections() {
 export function findCollection(slug: string) {
   return allCollections().find((item) => item.slug === slug);
 }
-export function productsIn(categorySlug: string) {
-  return featuredProducts.filter((p) => p.categorySlug === categorySlug);
-}
 
-export type SearchEntry = { type: "Puja" | "Wedding" | "Occasion" | "Service" | "Product" | "Journal" | "Page"; title: string; text: string; href: string; slug: string; keywords: string };
-export function searchIndex(): SearchEntry[] {
-  const fromSection = (s: Section, type: SearchEntry["type"]) =>
-    sectionMeta[s].items.map((c) => ({ type, title: c.title, text: c.description, href: `/${s}/${c.slug}`, slug: c.slug, keywords: c.keywords ?? "" }));
+export type SearchEntry = { type: "Puja" | "Wedding" | "Occasion" | "Service" | "Product" | "Journal" | "Page"; title: string; text: string; href: string; slug: string; keywords: string; image?: string | null; price?: string };
+
+/** Menus, cards and search are built from this. The server fills it from the API (lib/catalog.ts). */
+export type NavData = {
+  puja: Collection[];
+  wedding: Collection[];
+  occasions: Collection[];
+  services: Collection[];
+  articles: { title: string; slug: string; dek: string }[];
+};
+export const staticNav: NavData = {
+  puja: pujaCategories,
+  wedding: weddingCategories,
+  occasions,
+  services,
+  articles: articles.map((a) => ({ title: a.title, slug: a.slug, dek: a.dek })),
+};
+
+/** Collections, services, journal and pages. Products are searched live through the API. */
+export function searchIndex(nav: NavData = staticNav): SearchEntry[] {
+  const fromSection = (items: Collection[], s: string, type: SearchEntry["type"]) =>
+    items.map((c) => ({ type, title: c.title, text: c.description, href: `/${s}/${c.slug}`, slug: c.slug, keywords: c.keywords ?? "" }));
   return [
-    ...featuredProducts.map((p) => ({ type: "Product" as const, title: p.title, text: `${p.category} · ${p.note}`, href: `/product/${p.slug}`, slug: p.categorySlug, keywords: p.keywords ?? "" })),
-    ...fromSection("puja", "Puja"),
-    ...fromSection("wedding", "Wedding"),
-    ...fromSection("occasions", "Occasion"),
-    ...fromSection("services", "Service"),
-    ...articles.map((a) => ({ type: "Journal" as const, title: a.title, text: a.dek, href: `/journal/${a.slug}`, slug: "journal", keywords: a.body.map((b) => b.heading).join(" ") })),
+    ...fromSection(nav.puja, "puja", "Puja"),
+    ...fromSection(nav.wedding, "wedding", "Wedding"),
+    ...fromSection(nav.occasions, "occasions", "Occasion"),
+    ...fromSection(nav.services, "services", "Service"),
+    ...nav.articles.map((a) => ({ type: "Journal" as const, title: a.title, text: a.dek, href: `/journal/${a.slug}`, slug: "journal", keywords: "" })),
+    { type: "Page", title: "Shop all", text: "Every product in the store, with prices and stock.", href: "/shop", slug: "shop", keywords: "products all catalogue catalog buy" },
     { type: "Page", title: "Our Heritage", text: "The family story from 1945 to today.", href: "/our-story", slug: "heritage", keywords: "history family about story" },
     { type: "Page", title: "Visit & Contact", text: "Address, phone and email for the Brampton store.", href: "/contact", slug: "contact", keywords: "address phone email location directions visit hours" },
   ];

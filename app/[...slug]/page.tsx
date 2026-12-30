@@ -1,15 +1,34 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, MapPin, Phone, Mail, Info, Clock } from "lucide-react";
-import { articles, featuredProducts, heritage, productsIn, sectionMeta, services, store, type Collection, type Section } from "@/lib/content";
+import { heritage, sectionMeta, store, type Collection, type Section } from "@/lib/content";
+import { getArticle, getArticles, getCategories, getProducts, getServices } from "@/lib/catalog";
 import { Motif } from "@/components/art";
 import { Photo, Visual } from "@/components/photo";
+import { RemoteImage } from "@/components/remote-image";
 import { articleMedia } from "@/lib/media";
-import { AddToBagButton, RecordRecent, SaveButton } from "@/components/client";
+import { AddToEnquiryButton, RecordRecent, SaveButton } from "@/components/client";
 import { ContactForm } from "@/components/contact-form";
-import { CollectionCard, PageHero, ProductCard, SectionHead } from "@/components/ui";
+import { CollectionCard, PageHero, ProductGrid, SectionHead } from "@/components/ui";
 import type { ListItem } from "@/lib/store";
+import type { ArticleSummary, ProductSummary } from "@/lib/types";
+
+export const revalidate = 120;
+export const dynamicParams = true;
+
+/** Collections (or services) for a section, live from the API with the built-in copy as fallback. */
+async function itemsFor(section: Section): Promise<Collection[]> {
+  if (section === "services") {
+    const services = await getServices();
+    return services.map((s) => ({ id: s.id, title: s.title, slug: s.slug, description: s.summary ?? "", keywords: s.keywords, image: s.image, priceNote: s.priceNote, body: s.description }));
+  }
+  const cats = await getCategories(section);
+  return cats.map((c) => ({ id: c.id, title: c.name, slug: c.slug, description: c.description ?? "", keywords: c.keywords, image: c.image, count: c.productCount }));
+}
+
+const readTime = (a: { readTimeMinutes: number }) => `${Math.max(1, a.readTimeMinutes)} min read`;
 
 const sectionPages: Record<Section, { title: string; intro: string; eyebrow: string; art: React.ReactNode }> = {
   puja: { title: "The sacred", eyebrow: "Shop puja", intro: "Puja essentials for the home, festivals and daily devotion — murtis, mandirs, samagri, utensils and more.", art: <Photo k="lighting-diya" priority sizes="(max-width: 960px) 100vw, 40vw" position="50% 72%" /> },
@@ -26,15 +45,23 @@ const otherPages: Record<string, { title: string; description: string }> = {
 };
 
 export async function generateStaticParams() {
+  const sections = Object.keys(sectionMeta) as Section[];
+  const items = await Promise.all(sections.map(itemsFor));
+  const articles = await getArticles();
   return [
-    ...(Object.keys(sectionMeta) as Section[]).flatMap((s) => [{ slug: [s] }, ...sectionMeta[s].items.map((c) => ({ slug: [s, c.slug] }))]),
+    ...sections.flatMap((s, i) => [{ slug: [s] }, ...items[i].map((c) => ({ slug: [s, c.slug] }))]),
     ...Object.keys(otherPages).map((k) => ({ slug: [k] })),
     ...articles.map((a) => ({ slug: ["journal", a.slug] })),
   ];
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string[] }> }): Promise<Metadata> {
-  const { slug } = await params;
+export async function generateMetadata(props: { params: Promise<{ slug: string[] }> }): Promise<Metadata> {
+  const { slug } = await props.params;
+  const meta = await metadataFor(slug);
+  return meta.robots ? meta : { ...meta, alternates: { canonical: `/${slug.join("/")}` } };
+}
+
+async function metadataFor(slug: string[]): Promise<Metadata> {
   const [root, child] = slug;
   if (slug.length === 1 && root in sectionPages) {
     const p = sectionPages[root as Section];
@@ -42,11 +69,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   if (slug.length === 1 && otherPages[root]) return otherPages[root];
   if (root === "journal" && child) {
-    const a = articles.find((x) => x.slug === child);
-    if (a) return { title: a.title, description: a.dek };
+    const a = await getArticle(child);
+    if (a) return { title: a.title, description: a.dek, openGraph: { images: a.coverImage ? [a.coverImage] : undefined } };
   }
   if (slug.length === 2 && root in sectionMeta) {
-    const item = sectionMeta[root as Section].items.find((c) => c.slug === child);
+    const item = (await itemsFor(root as Section)).find((c) => c.slug === child);
     if (item) return { title: item.title, description: item.description };
   }
   return { title: "Not found", robots: { index: false, follow: true } };
@@ -56,26 +83,40 @@ export default async function Page({ params }: { params: Promise<{ slug: string[
   const { slug } = await params;
   const [root, child] = slug;
   if (slug.length === 1) {
-    if (root in sectionPages) return <SectionIndex section={root as Section} />;
+    if (root in sectionPages) {
+      const section = root as Section;
+      const items = await itemsFor(section);
+      const featured = section === "puja" || section === "wedding" ? (await getProducts({ section, featured: true, limit: 3 })).products : [];
+      return <SectionIndex section={section} items={items} featured={featured} />;
+    }
     if (root === "contact") return <ContactPage />;
     if (root === "our-story") return <StoryPage />;
-    if (root === "gallery") return <GalleryPage />;
-    if (root === "journal") return <JournalIndex />;
+    if (root === "gallery") return <GalleryPage services={await itemsFor("services")} />;
+    if (root === "journal") return <JournalIndex articles={await getArticles()} />;
   }
   if (slug.length === 2) {
-    if (root === "journal") return <ArticlePage slug={child} />;
+    if (root === "journal") {
+      const article = await getArticle(child);
+      if (!article) notFound();
+      const others = (await getArticles()).filter((x) => x.slug !== article.slug).slice(0, 2);
+      return <ArticlePage a={article} others={others} />;
+    }
     if (root in sectionMeta) {
-      const item = sectionMeta[root as Section].items.find((c) => c.slug === child);
-      if (item) return <CollectionDetail item={item} section={root as Section} />;
+      const section = root as Section;
+      const items = await itemsFor(section);
+      const item = items.find((c) => c.slug === child);
+      if (item) {
+        const page = section === "services" ? null : await getProducts({ category: item.slug, limit: 24 });
+        return <CollectionDetail item={item} section={section} siblings={items.filter((c) => c.slug !== item.slug).slice(0, 4)} products={page?.products ?? []} total={page?.pagination.total ?? 0} />;
+      }
     }
   }
   notFound();
 }
 
 /* ---------------- Section index ---------------- */
-function SectionIndex({ section }: { section: Section }) {
+function SectionIndex({ section, items, featured }: { section: Section; items: Collection[]; featured: ProductSummary[] }) {
   const p = sectionPages[section];
-  const items = sectionMeta[section].items;
   const tone = section === "services" ? "maroon" : section === "occasions" ? "forest" : "sand";
   return (
     <main id="main">
@@ -106,15 +147,19 @@ function SectionIndex({ section }: { section: Section }) {
         </div>
       </section>
 
-      {section === "puja" && (
-        <section className="section bg-forest">
+      {featured.length > 0 && (
+        <section className={`section ${section === "puja" ? "bg-forest" : "bg-sand"}`}>
           <div className="container">
-            <SectionHead eyebrow="From the official catalogue" title="A few pieces to begin with." copy="Price and availability are confirmed on the official store." />
-            <div className="grid grid--3">
-              {featuredProducts.map((pr) => (
-                <ProductCard key={pr.slug} product={pr} />
-              ))}
-            </div>
+            <SectionHead
+              eyebrow="Featured"
+              title="A few pieces to begin with."
+              action={
+                <Link className="text-link" href={`/shop?section=${section}`}>
+                  Shop all {sectionMeta[section].label.toLowerCase()} <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
+              }
+            />
+            <ProductGrid products={featured} />
           </div>
         </section>
       )}
@@ -149,9 +194,9 @@ function HowEnquiriesWork() {
         <SectionHead eyebrow="How it works" title="From first message to the day itself." />
         <div className="grid grid--3">
           {[
-            { m: "calendar" as const, t: "1. Share your plans", d: "Add services to your bag and send your date, venue, guest numbers and any inspiration." },
-            { m: "envelope" as const, t: "2. Hear back from the team", d: "The store confirms availability, options and pricing for your occasion directly." },
-            { m: "mandap" as const, t: "3. Celebrate", d: "Details are agreed with the team ahead of the day, so you can focus on the occasion." },
+            { m: "calendar" as const, t: "1. Share your plans", d: "Add services to your enquiry and send your date, venue, guest numbers and any inspiration." },
+            { m: "envelope" as const, t: "2. Receive a quotation", d: "The team confirms availability and sends a quotation you can follow in your account." },
+            { m: "mandap" as const, t: "3. Book & celebrate", d: "Accept the quotation, confirm with a deposit and the team handles the details on the day." },
           ].map((s) => (
             <div className="value-card" key={s.t}>
               <Motif name={s.m} className="value-card__icon" strokeWidth={4} />
@@ -166,30 +211,28 @@ function HowEnquiriesWork() {
 }
 
 /* ---------------- Collection / service detail ---------------- */
-function CollectionDetail({ item, section }: { item: Collection; section: Section }) {
+function CollectionDetail({ item, section, siblings, products, total }: { item: Collection; section: Section; siblings: Collection[]; products: ProductSummary[]; total: number }) {
   const isService = section === "services";
-  const listItem: ListItem = { slug: item.slug, title: item.title, category: isService ? "Service" : sectionMeta[section].label, href: `/${section}/${item.slug}`, kind: isService ? "service" : "collection", art: item.slug };
-  const products = productsIn(item.slug);
-  const siblings = sectionMeta[section].items.filter((c) => c.slug !== item.slug).slice(0, 4);
+  const listItem: ListItem = { slug: item.slug, title: item.title, category: isService ? "Service" : sectionMeta[section].label, href: `/${section}/${item.slug}`, kind: isService ? "service" : "collection", art: item.slug, image: item.image ?? null, id: item.id };
   const tone = isService ? "maroon" : section === "occasions" ? "forest" : "sand";
-  const enquiry = `mailto:${store.email}?subject=${encodeURIComponent(`${item.title} enquiry`)}&body=${encodeURIComponent(`Hello,\n\nI’d like to ask about ${item.title}.\n\nEvent date:\nVenue or area:\nApprox. guests:\n\nThank you.`)}`;
+  const enquiry = `mailto:${store.email}?subject=${encodeURIComponent(`${item.title} enquiry`)}`;
 
   return (
     <main id="main">
       <RecordRecent item={listItem} />
-      <PageHero eyebrow={isService ? "Service" : sectionMeta[section].label} title={item.title} intro={item.description} trail={[{ label: sectionMeta[section].label, href: `/${section}` }, { label: item.title }]} art={<Visual slug={item.slug} tone={tone} label={`Illustration for ${item.title}`} priority sizes="(max-width: 960px) 100vw, 40vw" />}>
+      <PageHero eyebrow={isService ? "Service" : sectionMeta[section].label} title={item.title} intro={item.description} trail={[{ label: sectionMeta[section].label, href: `/${section}` }, { label: item.title }]} art={item.image ? <RemoteImage src={item.image} alt="" slug={item.slug} priority sizes="(max-width: 960px) 100vw, 40vw" /> : <Visual slug={item.slug} tone={tone} label={`Illustration for ${item.title}`} priority sizes="(max-width: 960px) 100vw, 40vw" />}>
         <div className="actions" style={{ marginTop: 28 }}>
           {isService ? (
             <>
-              <AddToBagButton item={listItem} />
-              <a className="button button--outline" href={enquiry}>
-                <Mail size={16} aria-hidden="true" /> Email now
-              </a>
+              <AddToEnquiryButton item={listItem} />
+              <Link className="button button--outline" href="/cart#enquiry">
+                View enquiry
+              </Link>
             </>
           ) : (
             <>
-              <a className="button" href={`${store.site}/product-category/${item.slug}/`} target="_blank" rel="noreferrer">
-                Shop on official store <ArrowUpRight size={16} aria-hidden="true" />
+              <a className="button" href="#products">
+                {total > 0 ? `Shop ${total} ${total === 1 ? "piece" : "pieces"}` : "See the collection"} <ArrowUpRight size={16} aria-hidden="true" />
               </a>
               <SaveButton item={listItem} variant="button" />
             </>
@@ -197,31 +240,42 @@ function CollectionDetail({ item, section }: { item: Collection; section: Sectio
         </div>
       </PageHero>
 
-      {products.length > 0 && (
-        <section className="container section section--tight">
-          <SectionHead eyebrow="In this collection" title="Featured pieces" />
-          <div className="grid grid--3">
-            {products.map((p) => (
-              <ProductCard key={p.slug} product={p} />
-            ))}
-          </div>
+      {!isService && (
+        <section className="container section section--tight" id="products">
+          <SectionHead
+            eyebrow="In this collection"
+            title={total > 0 ? `${total} ${total === 1 ? "piece" : "pieces"}` : "Coming soon online"}
+            action={
+              total > products.length ? (
+                <Link className="text-link" href={`/shop?category=${item.slug}`}>
+                  View all {total} <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
+              ) : undefined
+            }
+          />
+          <ProductGrid products={products} empty={`${item.title} are not listed online yet. Many pieces are available in the Brampton store — call ahead to check.`} />
         </section>
       )}
 
-      <section className={`container section${products.length ? " section--flush-top" : " section--tight"}`}>
+      <section className={`container section${!isService ? " section--flush-top" : " section--tight"}`}>
         <div className="detail">
           <div className="detail__copy">
             <span className="eyebrow">{isService ? "Plan with the team" : "How to shop this collection"}</span>
             <h2 className="h-section">{isService ? "Tell us what you’re planning." : "Find the right piece for your occasion."}</h2>
-            <p className="copy">
-              {isService
-                ? `The store lists ${item.title.toLowerCase()} among its services. Share your date, location and ideas, and the team will confirm availability, options and pricing.`
-                : `The full ${item.title} range — with current prices, sizes and stock — lives on the official store. Browse it there, or visit Brampton to see pieces in person.`}
-            </p>
+            {isService && item.body ? (
+              <p className="copy" style={{ whiteSpace: "pre-line" }}>{item.body}</p>
+            ) : (
+              <p className="copy">
+                {isService
+                  ? `Share your date, location and ideas for ${item.title.toLowerCase()}, and the team will confirm availability, options and a quotation.`
+                  : `Prices and stock are shown live. Not sure which size or finish suits your mandir or ceremony? Ask the team, or visit Brampton to see pieces in person.`}
+              </p>
+            )}
+            {isService && item.priceNote && <p className="fine" style={{ marginBottom: 16 }}>{item.priceNote}</p>}
             <ol className="steps">
               {(isService
-                ? ["Add this service to your bag, together with any others you need.", "Fill in your event details and email the enquiry from your bag.", "The team replies to confirm availability and next steps."]
-                : ["Open the collection on the official store to see every piece.", "Add what you need to your cart there and check out securely.", "Questions? Call or email the store before you order."]
+                ? ["Add this service to your enquiry, together with any others you need.", "Send your event details from your bag — it takes a minute.", "Receive a quotation and follow it in your account."]
+                : ["Add the pieces you need to your bag.", "Check out securely — pay by card, or on delivery where offered.", "Track your order from your account."]
               ).map((s) => (
                 <li key={s}>{s}</li>
               ))}
@@ -249,7 +303,7 @@ function CollectionDetail({ item, section }: { item: Collection; section: Sectio
             </a>
             <div className="note">
               <Info size={16} aria-hidden="true" />
-              <span>{isService ? "Service photographs and packages are shared by the team on request." : "Prices and stock are confirmed on the official store at checkout."}</span>
+              <span>{isService ? "Service photographs and packages are shared by the team on request." : "Prices and stock are confirmed again when you check out."}</span>
             </div>
           </div>
         </div>
@@ -325,7 +379,9 @@ function ContactPage() {
               </div>
             </div>
           </div>
-          <ContactForm />
+          <Suspense fallback={<div className="panel" style={{ minHeight: 480 }} />}>
+            <ContactForm />
+          </Suspense>
         </div>
       </section>
       <section className="section bg-sand">
@@ -359,7 +415,7 @@ function StoryPage() {
             <p className="copy" style={{ marginBottom: 16 }}>
               The store’s history runs through Nirmal Book Depot in Delhi, a wedding-focused business in North America, and Puja Wedding Store, established in Brampton by Raman Singh.
             </p>
-            <p className="copy">Today the business brings together puja goods, wedding products and event services — carrying a family history forward while serving the needs of families now. The milestones below follow the account published on the official store website.</p>
+            <p className="copy">Today the business brings together puja goods, wedding products and event services — carrying a family history forward while serving the needs of families now. The milestones below follow the family’s own account.</p>
           </div>
         </div>
       </section>
@@ -406,7 +462,7 @@ function StoryPage() {
 }
 
 /* ---------------- Gallery ---------------- */
-function GalleryPage() {
+function GalleryPage({ services }: { services: Collection[] }) {
   const tones = ["maroon", "sand", "forest", "paper", "sand", "maroon"] as const;
   return (
     <main id="main">
@@ -435,18 +491,23 @@ function GalleryPage() {
 }
 
 /* ---------------- Journal ---------------- */
-function JournalIndex() {
+function articleArt(a: ArticleSummary, sizes: string, priority?: boolean) {
+  return a.coverImage ? <RemoteImage src={a.coverImage} alt="" slug="journal" sizes={sizes} priority={priority} /> : <Visual k={articleMedia[a.slug] ?? "puja-thali"} sizes={sizes} priority={priority} />;
+}
+
+function JournalIndex({ articles }: { articles: ArticleSummary[] }) {
   const [lead, ...rest] = articles;
+  if (!lead) notFound();
   return (
     <main id="main">
       <PageHero eyebrow="Journal" title="Notes for meaningful moments." intro="Practical guides to puja essentials, wedding preparation and the festival calendar." trail={[{ label: "Journal" }]} />
       <section className="container section section--tight">
         <Link href={`/journal/${lead.slug}`} className="feature" style={{ marginBottom: "var(--gap)" }}>
           <div className="feature__art">
-            <Photo k="puja-thali" sizes="(max-width: 960px) 100vw, 55vw" />
+            {articleArt(lead, "(max-width: 960px) 100vw, 55vw")}
           </div>
           <div className="feature__copy">
-            <span className="eyebrow">Guide · {lead.readTime}</span>
+            <span className="eyebrow">Guide · {readTime(lead)}</span>
             <h2 className="h-section">{lead.title}</h2>
             <p className="copy">{lead.dek}</p>
             <span className="text-link" style={{ alignSelf: "flex-start" }}>
@@ -458,10 +519,10 @@ function JournalIndex() {
           {rest.map((a) => (
             <Link className="article-card" href={`/journal/${a.slug}`} key={a.slug}>
               <div className="article-card__art">
-                <Visual k={articleMedia[a.slug]} sizes="(max-width: 700px) 100vw, 50vw" />
+                {articleArt(a, "(max-width: 700px) 100vw, 50vw")}
               </div>
               <div className="article-card__body">
-                <span className="article-card__meta">Guide · {a.readTime}</span>
+                <span className="article-card__meta">Guide · {readTime(a)}</span>
                 <h3>{a.title}</h3>
                 <p className="small">{a.dek}</p>
                 <span className="cat-card__more">
@@ -476,21 +537,18 @@ function JournalIndex() {
   );
 }
 
-function ArticlePage({ slug }: { slug: string }) {
-  const a = articles.find((x) => x.slug === slug);
-  if (!a) notFound();
-  const others = articles.filter((x) => x.slug !== a.slug);
+function ArticlePage({ a, others }: { a: import("@/lib/types").ArticleDetail; others: ArticleSummary[] }) {
   return (
     <main id="main">
-      <PageHero eyebrow={`Guide · ${a.readTime}`} title={a.title} intro={a.dek} trail={[{ label: "Journal", href: "/journal" }, { label: a.title }]} art={<Photo k={articleMedia[a.slug]} priority sizes="(max-width: 960px) 100vw, 40vw" />} />
+      <PageHero eyebrow={`Guide · ${readTime(a)}`} title={a.title} intro={a.dek} trail={[{ label: "Journal", href: "/journal" }, { label: a.title }]} art={articleArt(a, "(max-width: 960px) 100vw, 40vw", true)} />
       <section className="container section section--tight">
         <div className="article">
           <article className="article__body">
-            {a.body.map((b) => (
+            {a.sections.map((b) => (
               <section key={b.heading}>
                 <h2>{b.heading}</h2>
                 <p>{b.text}</p>
-                {b.list && (
+                {b.list.length > 0 && (
                   <ul>
                     {b.list.map((li) => (
                       <li key={li}>{li}</li>
@@ -501,7 +559,7 @@ function ArticlePage({ slug }: { slug: string }) {
             ))}
           </article>
           <aside className="article__aside">
-            <div className="panel">
+            {a.related.length > 0 && <div className="panel">
               <p className="eyebrow eyebrow--plain" style={{ marginBottom: 12 }}>
                 Shop this guide
               </p>
@@ -512,7 +570,7 @@ function ArticlePage({ slug }: { slug: string }) {
                   </Link>
                 ))}
               </div>
-            </div>
+            </div>}
             <div className="panel panel--sand">
               <p className="panel__title">Questions?</p>
               <p className="small" style={{ marginBottom: 14 }}>
@@ -525,17 +583,17 @@ function ArticlePage({ slug }: { slug: string }) {
           </aside>
         </div>
       </section>
-      <section className="section bg-sand">
+      {others.length > 0 && <section className="section bg-sand">
         <div className="container">
           <SectionHead eyebrow="Keep reading" title="More from the journal" />
           <div className="grid grid--2">
             {others.map((o) => (
               <Link className="article-card" href={`/journal/${o.slug}`} key={o.slug}>
                 <div className="article-card__art">
-                  <Photo k={articleMedia[o.slug]} sizes="(max-width: 700px) 100vw, 50vw" />
+                  {articleArt(o, "(max-width: 700px) 100vw, 50vw")}
                 </div>
                 <div className="article-card__body">
-                  <span className="article-card__meta">Guide · {o.readTime}</span>
+                  <span className="article-card__meta">Guide · {readTime(o)}</span>
                   <h3>{o.title}</h3>
                   <p className="small">{o.dek}</p>
                 </div>
@@ -543,9 +601,7 @@ function ArticlePage({ slug }: { slug: string }) {
             ))}
           </div>
         </div>
-      </section>
+      </section>}
     </main>
   );
 }
-
-export const dynamicParams = false;

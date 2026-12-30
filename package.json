@@ -1,30 +1,35 @@
 {
-  "name": "puja-wedding-store",
+  "name": "pujawed-prototype",
   "version": "1.0.0",
   "private": true,
-  "packageManager": "pnpm@11.25.0",
   "scripts": {
-    "dev": "next dev --hostname 0.0.0.0 --port 3000",
+    "dev": "next dev",
     "build": "next build",
-    "start": "next start --hostname 0.0.0.0 --port 3000",
+    "start": "next start",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/manrope": "^5.3.2",
-    "@tailwindcss/postcss": "latest",
-    "clsx": "latest",
-    "lucide-react": "latest",
-    "next": "latest",
-    "react": "latest",
-    "react-dom": "latest",
-    "tailwind-merge": "latest",
-    "tailwindcss": "latest"
+    "@tailwindcss/postcss": "^4.3.5",
+    "@tanstack/react-query": "^5.108.10",
+    "axios": "^1.23.0",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@types/node": "latest",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "typescript": "latest"
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=20.9"
   }
 }

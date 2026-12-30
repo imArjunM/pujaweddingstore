@@ -3,14 +3,15 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Small client-side lists kept in this browser only (localStorage).
- * Purchases, prices, accounts and orders stay on the official WooCommerce store.
+ * Small lists kept in this browser only (localStorage): the services a shopper wants
+ * to ask about, saved items and recently viewed pages. The shopping cart itself lives
+ * in lib/cart.tsx and is priced by the API.
  */
 export type Kind = "product" | "service" | "collection";
-export type ListItem = { slug: string; title: string; category: string; href: string; kind: Kind; art: string; qty?: number; addedAt?: number };
-export type ListName = "bag" | "saved" | "recent";
+export type ListItem = { slug: string; title: string; category: string; href: string; kind: Kind; art: string; image?: string | null; id?: string; qty?: number; addedAt?: number };
+export type ListName = "enquiry" | "saved" | "recent";
 
-const KEY: Record<ListName, string> = { bag: "pws-bag", saved: "pws-saved", recent: "pws-recent" };
+const KEY: Record<ListName, string> = { enquiry: "pws-enquiry", saved: "pws-saved", recent: "pws-recent" };
 const EMPTY: ListItem[] = [];
 const cache: Partial<Record<ListName, { raw: string | null; value: ListItem[] }>> = {};
 const listeners = new Set<() => void>();
@@ -65,11 +66,8 @@ export const lists = {
   add(name: ListName, item: ListItem) {
     const items = read(name);
     const existing = items.find((i) => i.slug === item.slug);
-    if (name === "bag" && existing) {
-      write(name, items.map((i) => (i.slug === item.slug ? { ...i, qty: Math.min(99, (i.qty ?? 1) + 1) } : i)));
-      return;
-    }
-    const next = [{ ...item, qty: name === "bag" ? item.qty ?? 1 : undefined, addedAt: Date.now() }, ...items.filter((i) => i.slug !== item.slug)];
+    if (name === "enquiry" && existing) return;
+    const next = [{ ...item, addedAt: Date.now() }, ...items.filter((i) => i.slug !== item.slug)];
     write(name, name === "recent" ? next.slice(0, 8) : next);
   },
   remove(name: ListName, slug: string) {
@@ -78,9 +76,6 @@ export const lists = {
   toggle(name: ListName, item: ListItem) {
     if (read(name).some((i) => i.slug === item.slug)) lists.remove(name, item.slug);
     else lists.add(name, item);
-  },
-  setQty(slug: string, qty: number) {
-    write("bag", read("bag").map((i) => (i.slug === slug ? { ...i, qty: Math.max(1, Math.min(99, qty)) } : i)));
   },
   clear(name: ListName) {
     write(name, []);

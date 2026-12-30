@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
-import { articles, featuredProducts, heritage, occasions, pujaCategories, services, store, weddingCategories } from "@/lib/content";
+import { heritage, store, type NavData } from "@/lib/content";
 import { Motif, motifFor } from "@/components/art";
 import { Photo, Visual } from "@/components/photo";
+import { RemoteImage } from "@/components/remote-image";
 import { articleMedia } from "@/lib/media";
-import { LinkRow, ProductCard, SectionHead } from "@/components/ui";
+import { LinkRow, ProductGrid, SectionHead } from "@/components/ui";
+import type { ArticleSummary, ProductSummary } from "@/lib/types";
 
-export function HomePage() {
+export function HomePage({ nav, featured, articles }: { nav: NavData; featured: ProductSummary[]; articles: ArticleSummary[] }) {
+  const { puja: pujaCategories, wedding: weddingCategories, occasions, services } = nav;
   return (
     <main id="main">
       {/* Hero */}
@@ -149,20 +152,16 @@ export function HomePage() {
       <section className="section bg-forest">
         <div className="container">
           <SectionHead
-            eyebrow="From the official catalogue"
+            eyebrow="Featured in store"
             title="Puja, thoughtfully gathered."
-            copy="A few pieces from the store’s catalogue. Current price and availability are confirmed on the official store at checkout."
+            copy="A few pieces chosen by the Brampton team, with live prices and stock."
             action={
-              <Link className="text-link" href="/search?type=Product">
-                Browse items <ArrowUpRight size={14} aria-hidden="true" />
+              <Link className="text-link" href="/shop">
+                Shop all <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
             }
           />
-          <div className="grid grid--3">
-            {featuredProducts.map((p) => (
-              <ProductCard key={p.slug} product={p} />
-            ))}
-          </div>
+          <ProductGrid products={featured} empty="New pieces are being added online. Visit the Brampton store to see the full range." />
         </div>
       </section>
 
@@ -272,13 +271,13 @@ export function HomePage() {
           }
         />
         <div className="grid grid--3">
-          {articles.map((a) => (
+          {articles.slice(0, 3).map((a) => (
             <Link className="article-card" href={`/journal/${a.slug}`} key={a.slug}>
               <div className="article-card__art">
-                <Visual k={articleMedia[a.slug]} sizes="(max-width: 700px) 100vw, 33vw" />
+                {a.coverImage ? <RemoteImage src={a.coverImage} alt="" sizes="(max-width: 700px) 100vw, 33vw" /> : <Visual k={articleMedia[a.slug] ?? "puja-thali"} sizes="(max-width: 700px) 100vw, 33vw" />}
               </div>
               <div className="article-card__body">
-                <span className="article-card__meta">Guide · {a.readTime}</span>
+                <span className="article-card__meta">Guide · {Math.max(1, a.readTimeMinutes)} min read</span>
                 <h3>{a.title}</h3>
                 <p className="small">{a.dek}</p>
                 <span className="cat-card__more">

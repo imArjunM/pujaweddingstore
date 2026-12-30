@@ -4,36 +4,29 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, UserRound, ShoppingBag, Menu, X, ArrowUpRight, ChevronDown, Heart, ArrowRight } from "lucide-react";
-import { pujaCategories, weddingCategories, services, occasions, store, searchIndex, storeAccount } from "@/lib/content";
+import { store, searchIndex, type NavData } from "@/lib/content";
 import { Photo } from "@/components/photo";
 import { BagCount, SavedCount } from "@/components/client";
-import { runSearch, Highlight } from "@/lib/search";
+import { runSearch, Highlight, useProductSearch } from "@/lib/search";
+import { useNav } from "@/lib/nav";
+import { useAuth } from "@/lib/auth";
 
-function Mark() {
+/**
+ * The shop's own logo (kalash and Om), unchanged from print. On dark grounds the wordmark is
+ * shown in ivory with the kalash kept in colour (public/brand/logo-on-dark.webp).
+ */
+export function Brand({ inverse = false }: { inverse?: boolean }) {
   return (
-    <svg className="brand__mark" viewBox="0 0 40 48" fill="none" aria-hidden="true">
-      <path d="M5 42V22C5 12.6 11.7 5 20 5s15 7.6 15 17v20" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M11 42V24c0-5.8 4-10 9-10s9 4.2 9 10v18M4 42h32M15 33h10M20 29v12" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M17 28c0-2 3-5 3-5s3 3 3 5a3 3 0 1 1-6 0Z" fill="#B28A4A" />
-    </svg>
-  );
-}
-
-export function Brand() {
-  return (
-    <Link className="brand" href="/" aria-label="Puja & Wedding Store home">
-      <Mark />
-      <span>
-        <span className="brand__title">Puja &amp; Wedding</span>
-        <span className="brand__sub">Store · Brampton</span>
-      </span>
+    <Link className={`brand${inverse ? " brand--inverse" : ""}`} href="/" aria-label="Puja & Wedding Store home">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="brand__logo" src={inverse ? "/brand/logo-on-dark.webp" : "/brand/logo.webp"} width={792} height={535} alt="Puja & Wedding Store" fetchPriority={inverse ? undefined : "high"} />
     </Link>
   );
 }
 
 type MenuKey = "puja" | "wedding" | null;
 
-const megaContent = {
+const megaContent = ({ puja: pujaCategories, wedding: weddingCategories, services }: NavData) => ({
   puja: {
     first: { title: "The sacred", links: pujaCategories.slice(0, 6).map((c) => ({ label: c.title, href: `/puja/${c.slug}` })) },
     second: { title: "More to explore", links: pujaCategories.slice(6).map((c) => ({ label: c.title, href: `/puja/${c.slug}` })) },
@@ -44,7 +37,7 @@ const megaContent = {
     second: { title: "Wedding services", links: services.slice(0, 7).map((c) => ({ label: c.title, href: `/services/${c.slug}` })) },
     feature: { text: "For moments meant to be remembered.", href: "/wedding", cta: "All wedding collections", art: <Photo k="mandap" sizes="400px" /> },
   },
-};
+});
 
 export function SiteHeader() {
   const [menu, setMenu] = useState<MenuKey>(null);
@@ -54,8 +47,13 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const index = useMemo(() => searchIndex(), []);
-  const suggestions = useMemo(() => (query.trim() ? runSearch(index, query).slice(0, 6) : []), [index, query]);
+  const nav = useNav();
+  const { pujaCategories, weddingCategories, occasions, services } = { pujaCategories: nav.puja, weddingCategories: nav.wedding, occasions: nav.occasions, services: nav.services };
+  const { user } = useAuth();
+  const menus = useMemo(() => megaContent(nav), [nav]);
+  const index = useMemo(() => searchIndex(nav), [nav]);
+  const products = useProductSearch(query, 3);
+  const suggestions = useMemo(() => (query.trim() ? [...products.entries, ...runSearch(index, query)].slice(0, 7) : []), [index, query, products.entries]);
 
   useEffect(() => {
     setMenu(null);
@@ -91,7 +89,7 @@ export function SiteHeader() {
   }, [drawer]);
 
   const isActive = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
-  const mega = menu ? megaContent[menu] : null;
+  const mega = menu ? menus[menu] : null;
 
   return (
     <>
@@ -153,7 +151,7 @@ export function SiteHeader() {
               <Heart size={20} />
               <SavedCount />
             </Link>
-            <Link className="icon-btn hide-sm" href="/account" aria-label="Account" aria-current={isActive("/account") ? "page" : undefined}>
+            <Link className="icon-btn hide-sm" href="/account" aria-label={user ? `Account — ${user.firstName}` : "Sign in"} aria-current={isActive("/account") ? "page" : undefined}>
               <UserRound size={20} />
             </Link>
             <Link className="icon-btn" href="/cart" aria-label="Bag">
@@ -330,6 +328,7 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const { puja: pujaCategories, wedding: weddingCategories } = useNav();
   return (
     <footer className="footer">
       <div className="container">
@@ -346,7 +345,7 @@ export function SiteFooter() {
         </div>
         <div className="footer__grid">
           <div>
-            <Brand />
+            <Brand inverse />
             <p className="footer__about">A family tradition in puja essentials, wedding collections and meaningful celebrations — carried forward since 1945.</p>
           </div>
           <div>
@@ -378,7 +377,8 @@ export function SiteFooter() {
               <Link href="/account">Your account</Link>
               <Link href="/cart">Your bag</Link>
               <Link href="/search">Search</Link>
-              <a href={storeAccount.orders}>Order history</a>
+              <Link href="/account/orders">Order history</Link>
+              <Link href="/account/enquiries">Your enquiries</Link>
               <Link href="/contact">Contact us</Link>
               <Link href="/journal">Journal</Link>
             </div>
@@ -403,7 +403,7 @@ export function SiteFooter() {
           <nav aria-label="Footer">
             <Link href="/our-story">Our heritage</Link>
             <Link href="/gallery">Gallery</Link>
-            <a href={`${store.site}/`}>Official online store ↗</a>
+            <Link href="/shop">Shop all</Link>
           </nav>
         </div>
       </div>

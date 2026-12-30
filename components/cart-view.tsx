@@ -1,239 +1,249 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Info, Minus, Plus, ShoppingBag, Mail, Lock } from "lucide-react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, ArrowUpRight, Info, Lock, ShoppingBag, Truck } from "lucide-react";
 import { Visual } from "@/components/photo";
-import { toast } from "@/components/client";
+import { QuantityStepper, toast } from "@/components/client";
+import { EnquiryForm, EnquirySent } from "@/components/enquiry-form";
+import { RemoteImage } from "@/components/remote-image";
+import { useCart } from "@/lib/cart";
+import { useAuth } from "@/lib/auth";
+import { useNav } from "@/lib/nav";
 import { lists, useList, type ListItem } from "@/lib/store";
-import { featuredProducts, services, store, storeAccount } from "@/lib/content";
-import { ProductCard } from "@/components/ui";
+import { formatMoney } from "@/lib/format";
+import type { CartLine } from "@/lib/types";
 
-function officialHref(item: ListItem) {
-  return featuredProducts.find((p) => p.slug === item.slug)?.href ?? store.site;
-}
+const LINE_PROBLEM: Record<string, string> = {
+  out_of_stock: "Out of stock — remove it to check out.",
+  insufficient_stock: "Only a few left — lower the quantity.",
+  unavailable: "No longer available.",
+  in_store_only: "Sold in store only — visit us in Brampton.",
+};
 
-function Item({ item }: { item: ListItem }) {
-  const qty = item.qty ?? 1;
-  const isProduct = item.kind === "product";
+function ProductLine({ line }: { line: CartLine }) {
+  const { setQuantity, remove, isUpdating } = useCart();
+  const problem = line.status !== "ok" ? (LINE_PROBLEM[line.status] ?? "Needs attention before checkout.") : null;
   return (
     <li className="cart-item">
-      <Link href={item.href} className="cart-item__art" aria-hidden="true" tabIndex={-1}>
-        <Visual slug={item.art} tone="paper" sizes="240px" />
+      <Link href={`/product/${line.slug}`} className="cart-item__art" aria-hidden="true" tabIndex={-1}>
+        <RemoteImage src={line.image} alt="" slug={line.slug} sizes="240px" artOnly />
       </Link>
       <div>
-        <span className="cart-item__cat">{item.category}</span>
-        <Link href={item.href} className="cart-item__title">
-          {item.title}
+        {line.variantName && <span className="cart-item__cat">{line.variantName}</span>}
+        <Link href={`/product/${line.slug}`} className="cart-item__title">
+          {line.name}
         </Link>
-        <p className="cart-item__meta">{isProduct ? "Price confirmed on the official store" : "Availability and pricing confirmed by the team"}</p>
+        <p className="cart-item__meta">
+          {formatMoney(line.unitPrice)} each
+          {line.compareAtPrice && line.compareAtPrice > line.unitPrice && <s className="price__was"> {formatMoney(line.compareAtPrice)}</s>}
+        </p>
+        {problem && (
+          <p className="cart-item__problem">
+            <AlertTriangle size={14} aria-hidden="true" /> {problem}
+          </p>
+        )}
         <div className="cart-item__links">
-          {isProduct && (
-            <a href={officialHref(item)} target="_blank" rel="noreferrer">
-              Open on official store ↗
-            </a>
-          )}
           <button
             type="button"
             onClick={() => {
-              lists.add("saved", item);
-              lists.remove("bag", item.slug);
-              toast(`Moved “${item.title}” to saved`, "/account?tab=saved", "View saved");
+              lists.add("saved", { slug: line.slug, title: line.name, category: "Product", href: `/product/${line.slug}`, kind: "product", art: line.slug, image: line.image });
+              void remove(line);
+              toast(`Moved “${line.name}” to saved`, "/account?tab=saved", "View saved");
             }}
           >
             Save for later
           </button>
-          <button type="button" onClick={() => lists.remove("bag", item.slug)}>
+          <button type="button" onClick={() => void remove(line)}>
             Remove
           </button>
         </div>
       </div>
-      {isProduct && (
-        <div className="cart-item__side">
-          <div className="qty" role="group" aria-label={`Quantity for ${item.title}`}>
-            <button type="button" aria-label="Decrease quantity" disabled={qty <= 1} onClick={() => lists.setQty(item.slug, qty - 1)}>
-              <Minus size={16} />
-            </button>
-            <output aria-live="polite">{qty}</output>
-            <button type="button" aria-label="Increase quantity" onClick={() => lists.setQty(item.slug, qty + 1)}>
-              <Plus size={16} />
-            </button>
-          </div>
+      <div className="cart-item__side">
+        <QuantityStepper value={line.quantity} max={Math.max(1, line.maxQuantity)} label={line.name} disabled={isUpdating} onChange={(n) => void setQuantity(line, n)} />
+        <strong className="cart-item__total">{formatMoney(line.lineTotal)}</strong>
+      </div>
+    </li>
+  );
+}
+
+function ServiceLine({ item }: { item: ListItem }) {
+  return (
+    <li className="cart-item cart-item--compact">
+      <Link href={item.href} className="cart-item__art" aria-hidden="true" tabIndex={-1}>
+        {item.image ? <RemoteImage src={item.image} alt="" slug={item.slug} sizes="160px" /> : <Visual slug={item.art} tone="maroon" sizes="160px" />}
+      </Link>
+      <div>
+        <span className="cart-item__cat">Service</span>
+        <Link href={item.href} className="cart-item__title">
+          {item.title}
+        </Link>
+        <p className="cart-item__meta">Availability and pricing confirmed by the team</p>
+        <div className="cart-item__links">
+          <button type="button" onClick={() => lists.remove("enquiry", item.slug)}>
+            Remove
+          </button>
         </div>
-      )}
+      </div>
     </li>
   );
 }
 
 export default function CartView() {
-  const bag = useList("bag");
-  const products = bag.filter((i) => i.kind === "product");
-  const enquiries = bag.filter((i) => i.kind !== "product");
-  const units = products.reduce((s, i) => s + (i.qty ?? 1), 0);
-  const [form, setForm] = useState({ name: "", phone: "", date: "", guests: "", location: "", note: "" });
+  const { cart, isLoading, isUpdating, clear } = useCart();
+  const { status } = useAuth();
+  const enquiry = useList("enquiry");
+  const nav = useNav();
+  const router = useRouter();
+  const [sent, setSent] = useState<string | null>(null);
+  const { totals } = cart;
+  const toFree = totals.freeShippingThreshold > 0 ? Math.max(0, totals.freeShippingThreshold - totals.subtotal) : 0;
+  const issues = (cart.issues as unknown[]).map((i) => (typeof i === "string" ? i : (i as { message: string }).message));
 
-  const productLines = products.map((p) => `• ${p.title} × ${p.qty ?? 1} — ${officialHref(p)}`).join("\n");
-  const orderMail = `mailto:${store.email}?subject=${encodeURIComponent("Order enquiry from the website")}&body=${encodeURIComponent(`Hello,\n\nI’d like to ask about the following items:\n\n${productLines}\n\nThank you.`)}`;
-  const enquiryMail = `mailto:${store.email}?subject=${encodeURIComponent(`Service enquiry${form.date ? ` – ${form.date}` : ""}`)}&body=${encodeURIComponent(
-    `Hello,\n\nI’d like to enquire about:\n${enquiries.map((e) => `• ${e.title}`).join("\n")}\n\nName: ${form.name}\nPhone: ${form.phone}\nEvent date: ${form.date}\nGuests: ${form.guests}\nLocation: ${form.location}\n\n${form.note}\n`,
-  )}`;
-
-  if (bag.length === 0)
+  if (isLoading && enquiry.length === 0)
     return (
-      <>
-        <div className="empty">
-          <ShoppingBag className="empty__icon" strokeWidth={1} aria-hidden="true" />
-          <h2>Your bag is empty.</h2>
-          <p className="copy">Add pieces from the catalogue, or add services to build an enquiry for your celebration.</p>
-          <div className="actions">
-            <Link className="button" href="/puja">
-              Shop puja <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-            <Link className="button button--outline" href="/services">
-              Browse services
-            </Link>
-          </div>
-        </div>
-        <div style={{ marginTop: 64 }}>
-          <span className="eyebrow">You might like</span>
-          <h2 className="h-sub" style={{ margin: "12px 0 28px" }}>
-            From the catalogue
-          </h2>
-          <div className="grid grid--3">
-            {featuredProducts.map((p) => (
-              <ProductCard key={p.slug} product={p} />
-            ))}
-          </div>
-        </div>
-      </>
+      <div className="empty" aria-busy="true">
+        <p className="copy">Loading your bag…</p>
+      </div>
     );
+
+  if (cart.lines.length === 0 && enquiry.length === 0 && sent) return <EnquirySent number={sent} />;
+
+  if (cart.lines.length === 0 && enquiry.length === 0)
+    return (
+      <div className="empty">
+        <ShoppingBag className="empty__icon" strokeWidth={1} aria-hidden="true" />
+        <h2>Your bag is empty.</h2>
+        <p className="copy">Add pieces from the shop, or add services to build an enquiry for your celebration.</p>
+        <div className="actions">
+          <Link className="button" href="/shop">
+            Shop all <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+          <Link className="button button--outline" href="/services">
+            Browse services
+          </Link>
+        </div>
+      </div>
+    );
+
+  const checkout = () => router.push(status === "authenticated" ? "/checkout" : "/account?next=/checkout");
 
   return (
     <div className="cart">
       <div>
-        {products.length > 0 && (
-          <section className="cart__group" aria-labelledby="bag-items">
+        {cart.lines.length > 0 && (
+          <section className="cart__group" aria-labelledby="bag-items" aria-busy={isUpdating}>
             <div className="cart__group-head">
               <h2 id="bag-items">Items</h2>
               <span className="small">
-                {units} {units === 1 ? "item" : "items"}
+                {cart.itemCount} {cart.itemCount === 1 ? "item" : "items"}
               </span>
             </div>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-              {products.map((i) => (
-                <Item key={i.slug} item={i} />
+            <ul className="plain-list">
+              {cart.lines.map((l) => (
+                <ProductLine key={`${l.productId}-${l.variantId}`} line={l} />
               ))}
             </ul>
           </section>
         )}
 
-        {enquiries.length > 0 && (
-          <section className="cart__group" aria-labelledby="bag-enquiries">
+        {enquiry.length === 0 && sent && (
+          <section className="cart__group" id="enquiry">
+            <EnquirySent number={sent} />
+          </section>
+        )}
+        {enquiry.length > 0 && (
+          <section className="cart__group" id="enquiry" aria-labelledby="bag-enquiries">
             <div className="cart__group-head">
               <h2 id="bag-enquiries">Service enquiry</h2>
               <span className="small">
-                {enquiries.length} {enquiries.length === 1 ? "service" : "services"}
+                {enquiry.length} {enquiry.length === 1 ? "service" : "services"}
               </span>
             </div>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-              {enquiries.map((i) => (
-                <Item key={i.slug} item={i} />
+            <ul className="plain-list">
+              {enquiry.map((i) => (
+                <ServiceLine key={i.slug} item={i} />
               ))}
             </ul>
-            <div className="panel panel--sand" style={{ marginTop: 28 }}>
-              <p className="panel__title">Tell us about your occasion</p>
-              <p className="small" style={{ marginBottom: 20 }}>
-                These details are added to an email addressed to the store, which opens in your email app for you to review and send.
-              </p>
-              <div className="form-grid">
-                {(
-                  [
-                    ["name", "Your name", "text", "name"],
-                    ["phone", "Phone", "tel", "tel"],
-                    ["date", "Event date", "date", "off"],
-                    ["guests", "Approx. guests", "number", "off"],
-                  ] as const
-                ).map(([k, label, type, ac]) => (
-                  <div className="field" key={k}>
-                    <label htmlFor={`f-${k}`}>{label}</label>
-                    <input id={`f-${k}`} type={type} autoComplete={ac} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
-                  </div>
-                ))}
-                <div className="field field--wide">
-                  <label htmlFor="f-location">Venue or area</label>
-                  <input id="f-location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
-                </div>
-                <div className="field field--wide">
-                  <label htmlFor="f-note">Anything else</label>
-                  <textarea id="f-note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Colours, themes, photos you like, timings…" />
-                </div>
-              </div>
-              <div className="actions" style={{ marginTop: 20 }}>
-                <a className="button" href={enquiryMail}>
-                  <Mail size={16} aria-hidden="true" /> Email this enquiry
-                </a>
-                <Link className="text-link" href="/services">
-                  Add another service
-                </Link>
-              </div>
+            <div style={{ marginTop: 28 }}>
+              <EnquiryForm services={enquiry} onSent={setSent} />
             </div>
           </section>
         )}
       </div>
 
-      <aside className="summary" aria-label="Bag summary">
-        <div className="panel">
-          <p className="panel__title">Summary</p>
-          <div className="summary__rows">
-            <div className="summary__row">
-              <span>Items</span>
-              <span>{units}</span>
+      <aside className="summary" aria-label="Order summary">
+        {cart.lines.length > 0 ? (
+          <div className="panel">
+            <p className="panel__title">Order summary</p>
+            <div className="summary__rows">
+              <div className="summary__row">
+                <span>Subtotal</span>
+                <span>{formatMoney(totals.subtotal)}</span>
+              </div>
+              {totals.discount > 0 && (
+                <div className="summary__row">
+                  <span>Discount</span>
+                  <span>−{formatMoney(totals.discount)}</span>
+                </div>
+              )}
+              <div className="summary__row">
+                <span>Delivery</span>
+                <span>{totals.shipping === 0 ? "Free" : formatMoney(totals.shipping)}</span>
+              </div>
+              <div className="summary__row">
+                <span>Tax (HST/GST)</span>
+                <span>{formatMoney(totals.tax)}</span>
+              </div>
+              <div className="summary__row summary__row--total">
+                <span>Total</span>
+                <span>{formatMoney(totals.total)}</span>
+              </div>
             </div>
-            <div className="summary__row">
-              <span>Service enquiries</span>
-              <span>{enquiries.length}</span>
-            </div>
-            <div className="summary__row summary__row--muted">
-              <span>Prices, tax &amp; delivery</span>
-              <span>At checkout</span>
+            {toFree > 0 && (
+              <p className="fine summary__free">
+                <Truck size={15} aria-hidden="true" /> Add {formatMoney(toFree)} more for free delivery.
+              </p>
+            )}
+            {issues.length > 0 && (
+              <ul className="summary__issues">
+                {issues.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            )}
+            <div style={{ display: "grid", gap: 14, marginTop: 20 }}>
+              <button type="button" className="button button--block" disabled={!cart.canCheckout || isUpdating} onClick={checkout}>
+                <Lock size={16} aria-hidden="true" /> {status === "authenticated" ? "Checkout" : "Sign in to check out"}
+              </button>
+              <p className="fine" style={{ textAlign: "center" }}>
+                Delivery is set from your address at checkout.
+              </p>
             </div>
           </div>
-          {products.length > 0 ? (
-            <div style={{ display: "grid", gap: 16, marginTop: 20 }}>
-              <p className="fine" style={{ display: "flex", gap: 8 }}>
-                <Lock size={15} aria-hidden="true" style={{ flex: "none", marginTop: 3 }} /> Checkout, payment and orders are handled securely on the official store.
-              </p>
-              <ol className="steps">
-                <li>Open each item on the official store and add it to the cart there.</li>
-                <li>Review your cart and check out on pujaweddingstore.com.</li>
-              </ol>
-              <a className="button button--block" href={storeAccount.cart} target="_blank" rel="noreferrer">
-                Go to official checkout <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
-              <a className="button button--outline button--block" href={orderMail}>
-                <Mail size={16} aria-hidden="true" /> Email this list to the store
-              </a>
-            </div>
-          ) : (
-            <p className="fine" style={{ marginTop: 20 }}>
-              Use the form to send your service enquiry. The team will confirm availability and next steps.
-            </p>
-          )}
-        </div>
+        ) : (
+          <div className="panel">
+            <p className="panel__title">Your enquiry</p>
+            <p className="fine">Send the form to share your plans. The team will confirm availability and next steps — nothing is booked or charged until you agree a quotation.</p>
+          </div>
+        )}
         <div className="note">
           <Info size={16} aria-hidden="true" />
-          <span>Your bag is kept in this browser only. Nothing is ordered until you check out on the official store.</span>
+          <span>Prices, stock and delivery are confirmed live. Services are never charged online.</span>
         </div>
-        <button type="button" className="text-link" style={{ justifySelf: "start" }} onClick={() => lists.clear("bag")}>
-          Clear bag
-        </button>
-        {enquiries.length === 0 && (
+        {cart.lines.length > 0 && (
+          <button type="button" className="text-link" style={{ justifySelf: "start" }} onClick={() => void clear()}>
+            Empty bag
+          </button>
+        )}
+        {enquiry.length === 0 && (
           <div className="panel panel--sand">
             <p className="small" style={{ marginBottom: 12 }}>
               Planning an event too?
             </p>
             <div className="chips">
-              {services.slice(0, 4).map((s) => (
+              {nav.services.slice(0, 4).map((s) => (
                 <Link key={s.slug} className="chip" href={`/services/${s.slug}`}>
                   {s.title}
                 </Link>

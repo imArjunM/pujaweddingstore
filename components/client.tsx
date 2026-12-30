@@ -2,14 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Heart, ShoppingBag, CalendarPlus } from "lucide-react";
+import { AlertCircle, Check, Heart, ShoppingBag, CalendarPlus, Minus, Plus } from "lucide-react";
 import { lists, useList, type ListItem } from "@/lib/store";
+import { useCart } from "@/lib/cart";
+import { toast, type ToastMsg } from "@/lib/toast";
 
-type ToastMsg = { text: string; href?: string; cta?: string; id: number };
-
-export function toast(text: string, href?: string, cta?: string) {
-  window.dispatchEvent(new CustomEvent<ToastMsg>("pws-toast", { detail: { text, href, cta, id: Date.now() } }));
-}
+export { toast };
 
 export function Toaster() {
   const [msg, setMsg] = useState<ToastMsg | null>(null);
@@ -29,8 +27,8 @@ export function Toaster() {
   return (
     <div aria-live="polite" role="status">
       {msg && (
-        <div className="toast" key={msg.id}>
-          <Check size={18} aria-hidden="true" />
+        <div className={`toast${msg.tone === "error" ? " toast--error" : ""}`} key={msg.id}>
+          {msg.tone === "error" ? <AlertCircle size={18} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
           <span>{msg.text}</span>
           {msg.href && <Link href={msg.href}>{msg.cta ?? "View"}</Link>}
         </div>
@@ -58,20 +56,71 @@ export function SaveButton({ item, variant = "icon" }: { item: ListItem; variant
   );
 }
 
-export function AddToBagButton({ item, size, block }: { item: ListItem; size?: "sm"; block?: boolean }) {
-  const inBag = useList("bag").find((i) => i.slug === item.slug);
-  const isService = item.kind === "service";
-  const label = isService ? (inBag ? "In enquiry list" : "Add to enquiry") : inBag ? `In bag · ${inBag.qty ?? 1}` : "Add to bag";
+/** Services are not bought online: they go on a list the shopper sends as one enquiry. */
+export function AddToEnquiryButton({ item, size, block }: { item: ListItem; size?: "sm"; block?: boolean }) {
+  const listed = useList("enquiry").some((i) => i.slug === item.slug);
   const onClick = () => {
-    if (isService && inBag) return;
-    lists.add("bag", item);
-    toast(isService ? `${item.title} added to your enquiry list` : `${item.title} added to your bag`, "/cart", "View bag");
+    if (listed) return;
+    lists.add("enquiry", item);
+    toast(`${item.title} added to your enquiry`, "/cart#enquiry", "Send enquiry");
   };
-  const Icon = isService ? CalendarPlus : ShoppingBag;
   return (
-    <button type="button" className={`button${size === "sm" ? " button--sm" : ""}${block ? " button--block" : ""}`} onClick={onClick} aria-live="polite">
-      <Icon size={16} aria-hidden="true" /> {label}
+    <button type="button" className={`button${size === "sm" ? " button--sm" : ""}${block ? " button--block" : ""}${listed ? " button--outline" : ""}`} onClick={onClick} aria-pressed={listed}>
+      {listed ? <Check size={16} aria-hidden="true" /> : <CalendarPlus size={16} aria-hidden="true" />} {listed ? "On your enquiry" : "Add to enquiry"}
     </button>
+  );
+}
+
+export type BuyableProduct = { id: string; name: string; inStock: boolean; inStoreOnly: boolean; variantCount: number; defaultVariant: { id: string } | null; slug: string };
+
+/** Adds a product to the API-priced cart. Products with several options send shoppers to choose one. */
+export function AddToCartButton({ product, variantId, quantity = 1, size, block }: { product: BuyableProduct; variantId?: string; quantity?: number; size?: "sm"; block?: boolean }) {
+  const { add, cart } = useCart();
+  const [pending, setPending] = useState(false);
+  const cls = `button${size === "sm" ? " button--sm" : ""}${block ? " button--block" : ""}`;
+  if (product.inStoreOnly)
+    return (
+      <Link className={`${cls} button--outline`} href="/contact">
+        Sold in store
+      </Link>
+    );
+  if (!product.inStock)
+    return (
+      <button type="button" className={`${cls} button--outline`} disabled>
+        Out of stock
+      </button>
+    );
+  if (!variantId && product.variantCount > 1)
+    return (
+      <Link className={cls} href={`/product/${product.slug}`}>
+        Choose options
+      </Link>
+    );
+  const variant = variantId ?? product.defaultVariant?.id;
+  const inCart = cart.lines.filter((l) => l.productId === product.id && (!variant || l.variantId === variant)).reduce((s, l) => s + l.quantity, 0);
+  const onClick = async () => {
+    setPending(true);
+    await add({ productId: product.id, variantId: variant, quantity }, product.name);
+    setPending(false);
+  };
+  return (
+    <button type="button" className={cls} onClick={onClick} disabled={pending} aria-live="polite">
+      <ShoppingBag size={16} aria-hidden="true" /> {pending ? "Adding…" : inCart ? `In bag · ${inCart}` : "Add to bag"}
+    </button>
+  );
+}
+
+export function QuantityStepper({ value, onChange, max = 99, label, disabled }: { value: number; onChange: (n: number) => void; max?: number; label: string; disabled?: boolean }) {
+  return (
+    <div className="qty" role="group" aria-label={`Quantity for ${label}`}>
+      <button type="button" onClick={() => onChange(value - 1)} disabled={disabled || value <= 1} aria-label="Decrease quantity">
+        <Minus size={14} aria-hidden="true" />
+      </button>
+      <span aria-live="polite">{value}</span>
+      <button type="button" onClick={() => onChange(value + 1)} disabled={disabled || value >= max} aria-label="Increase quantity">
+        <Plus size={14} aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -84,8 +133,8 @@ export function RecordRecent({ item }: { item: ListItem }) {
 }
 
 export function BagCount() {
-  const bag = useList("bag");
-  const n = bag.reduce((s, i) => s + (i.qty ?? 1), 0);
+  const { count } = useCart();
+  const n = count + useList("enquiry").length;
   return n > 0 ? <span className="icon-btn__badge">{n > 99 ? "99+" : n}</span> : null;
 }
 export function SavedCount() {
